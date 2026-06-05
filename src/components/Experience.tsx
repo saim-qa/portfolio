@@ -46,16 +46,6 @@ function ExperienceCard({
           }`}
           style={role.current ? { borderLeft: "3px solid #00ff96" } : {}}
         >
-          {/* Current badge */}
-          {role.current && (
-            <div className="absolute top-4 right-4">
-              <span className="inline-flex items-center gap-1.5 font-mono text-xs px-2 py-0.5 rounded-full bg-accent/10 border border-accent/30 text-accent">
-                <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
-                Current
-              </span>
-            </div>
-          )}
-
           {/* Hover glow */}
           <div className="absolute inset-0 rounded-xl bg-gradient-to-br from-accent/[0.02] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
 
@@ -65,11 +55,19 @@ function ExperienceCard({
               <div className="mt-0.5 p-2 rounded-lg bg-surface border border-border/60 shrink-0">
                 <Briefcase size={15} className="text-accent" />
               </div>
-              <div>
-                <h3 className="font-mono font-bold text-white text-lg leading-tight">
-                  {role.title}
-                </h3>
-                <p className="font-mono text-accent text-sm font-medium mt-0.5">
+              <div className="flex-1 min-w-0">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-0.5">
+                  <h3 className="font-mono font-bold text-white text-lg leading-tight">
+                    {role.title}
+                  </h3>
+                  {role.current && (
+                    <span className="inline-flex items-center gap-1.5 font-mono text-xs px-2 py-0.5 rounded-full bg-accent/10 border border-accent/30 text-accent shrink-0">
+                      <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
+                      Current
+                    </span>
+                  )}
+                </div>
+                <p className="font-mono text-accent text-sm font-medium">
                   {role.company}
                 </p>
               </div>
