@@ -11,7 +11,7 @@ export const personal = {
   location: "Lahore, Pakistan",
   phone: "+92 333 1645419",
   email: "aqsaim.ist@gmail.com",
-  linkedin: "https://linkedin.com/in/saimabdulqudoos",
+  linkedin: "https://www.linkedin.com/in/saim-abdul-qudoos-696340250",
   github: "https://github.com/saimabdulqudoos",
   cvPath: "/cv.pdf",
 } as const;

@@ -34,7 +34,7 @@ const contactItems = [
   {
     Icon: LinkedinIcon,
     label: "LinkedIn",
-    value: "linkedin.com/in/saimabdulqudoos",
+    value: "linkedin.com/in/saim-abdul-qudoos",
     href: personal.linkedin,
     external: true,
   },
