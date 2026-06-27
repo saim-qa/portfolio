@@ -4,7 +4,7 @@ export default function Footer() {
     <footer className="border-t border-border/40 py-8 px-6">
       <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
         <span className="font-mono text-xs text-muted">
-          © 2025 Saim Abdul Qudoos
+          © 2026 Saim Abdul Qudoos
         </span>
         <span className="font-mono text-xs text-muted">
           Built with{" "}
