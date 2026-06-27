@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { JetBrains_Mono, DM_Sans } from "next/font/google";
 import "./globals.css";
+import ScrollProgress from "@/components/ScrollProgress";
+import BackToTop from "@/components/BackToTop";
 
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
@@ -57,7 +59,9 @@ export default function RootLayout({
       className={`${jetbrainsMono.variable} ${dmSans.variable}`}
     >
       <body className="bg-background text-white antialiased font-sans overflow-x-hidden">
+        <ScrollProgress />
         {children}
+        <BackToTop />
       </body>
     </html>
   );

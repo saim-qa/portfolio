@@ -12,7 +12,7 @@ export const personal = {
   phone: "+92 333 1645419",
   email: "aqsaim.ist@gmail.com",
   linkedin: "https://www.linkedin.com/in/saim-abdul-qudoos-696340250",
-  github: "https://github.com/saimabdulqudoos",
+  github: "https://github.com/saim-qa",
   cvPath: "/cv.pdf",
 } as const;
 
