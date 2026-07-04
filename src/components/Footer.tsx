@@ -1,3 +1,5 @@
+"use client";
+import { motion } from "framer-motion";
 import { personal } from "@/data/portfolio";
 
 function LinkedinIcon() {
@@ -21,8 +23,9 @@ function GithubIcon() {
 export default function Footer() {
   return (
     <footer className="border-t border-border/40 py-8 px-6">
-      <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
-        <div className="flex items-center gap-4">
+      <div className="max-w-6xl mx-auto grid grid-cols-1 sm:grid-cols-3 items-center gap-y-3">
+        {/* Left: copyright + social icons */}
+        <div className="flex items-center gap-4 justify-center sm:justify-start">
           <span className="font-mono text-xs text-muted">
             © 2026 Saim Abdul Qudoos
           </span>
@@ -47,12 +50,21 @@ export default function Footer() {
             </a>
           </div>
         </div>
-        <span className="font-mono text-xs text-muted">
-          Built with{" "}
-          <span className="text-accent">Next.js</span>
-          {" · "}
-          <span className="text-accent2">Framer Motion</span>
-        </span>
+
+        {/* Center: tagline */}
+        <div className="flex justify-center">
+          <motion.span
+            className="font-mono text-sm font-medium cursor-default"
+            style={{ color: "rgba(176, 184, 200, 0.68)" }}
+            whileHover={{ y: -1.5, color: "#00ff88" }}
+            transition={{ duration: 0.2, ease: "easeOut" }}
+          >
+            Testing beyond the happy path.
+          </motion.span>
+        </div>
+
+        {/* Right: spacer — back-to-top button floats here */}
+        <div className="hidden sm:block" />
       </div>
     </footer>
   );
