@@ -57,17 +57,17 @@ export default function Footer() {
         {/* Center: split tagline */}
         <div className="flex justify-center">
           <span
-            className="font-mono text-sm font-medium cursor-default inline-flex items-baseline gap-[0.25ch]"
+            className="font-mono text-sm font-medium cursor-default inline-flex items-baseline gap-[0.4ch]"
             onMouseEnter={() => setHovered(true)}
             onMouseLeave={() => setHovered(false)}
           >
             <motion.span
-              animate={{ color: hovered ? "rgba(200,208,220,0.97)" : "rgba(176,184,200,0.82)" }}
+              animate={{ color: hovered ? "rgba(215,222,232,0.98)" : "rgba(195,203,218,0.9)" }}
               transition={{ duration: 0.25 }}
             >
               Testing beyond the
             </motion.span>
-            <span style={{ color: "#00ff88" }}>happy path</span>
+            <span style={{ color: "rgba(0,255,136,0.85)" }}>happy path</span>
           </span>
         </div>
 
