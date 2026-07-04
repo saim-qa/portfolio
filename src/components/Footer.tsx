@@ -1,4 +1,5 @@
 "use client";
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { personal } from "@/data/portfolio";
 
@@ -21,9 +22,11 @@ function GithubIcon() {
 }
 
 export default function Footer() {
+  const [hovered, setHovered] = useState(false);
+
   return (
     <footer className="border-t border-border/40 py-8 px-6">
-      <div className="max-w-6xl mx-auto grid grid-cols-1 sm:grid-cols-3 items-center gap-y-3">
+      <div className="max-w-6xl mx-auto grid grid-cols-1 sm:grid-cols-3 items-center gap-y-2">
         {/* Left: copyright + social icons */}
         <div className="flex items-center gap-4 justify-center sm:justify-start">
           <span className="font-mono text-xs text-muted">
@@ -51,20 +54,46 @@ export default function Footer() {
           </div>
         </div>
 
-        {/* Center: tagline */}
+        {/* Center: split tagline */}
         <div className="flex justify-center">
-          <motion.span
-            className="font-mono text-sm font-medium cursor-default"
-            style={{ color: "rgba(176, 184, 200, 0.68)" }}
-            whileHover={{ y: -1.5, color: "#00ff88" }}
-            transition={{ duration: 0.2, ease: "easeOut" }}
+          <span
+            className="font-mono text-sm font-medium cursor-default inline-flex items-baseline gap-[0.25ch]"
+            onMouseEnter={() => setHovered(true)}
+            onMouseLeave={() => setHovered(false)}
           >
-            Testing beyond the happy path.
-          </motion.span>
+            <motion.span
+              animate={{ color: hovered ? "rgba(200,208,220,0.97)" : "rgba(176,184,200,0.82)" }}
+              transition={{ duration: 0.25 }}
+            >
+              Testing beyond the
+            </motion.span>
+            <span style={{ color: "#00ff88" }}>happy path</span>
+          </span>
         </div>
 
-        {/* Right: spacer — back-to-top button floats here */}
-        <div className="hidden sm:block" />
+        {/* Right: QA status badge */}
+        <div className="hidden sm:flex justify-end">
+          <motion.span
+            className="font-mono text-xs cursor-default select-none"
+            style={{
+              color: "#00ff88",
+              borderWidth: "1px",
+              borderStyle: "solid",
+              borderColor: "rgba(0,255,136,0.25)",
+              padding: "4px 10px",
+              borderRadius: "6px",
+              background: "rgba(0,255,136,0.04)",
+              letterSpacing: "0.14em",
+            }}
+            whileHover={{
+              boxShadow: "0 0 8px rgba(0,255,136,0.22)",
+              borderColor: "rgba(0,255,136,0.5)",
+            }}
+            transition={{ duration: 0.2 }}
+          >
+            [ QA_MODE: ACTIVE ]
+          </motion.span>
+        </div>
       </div>
     </footer>
   );
