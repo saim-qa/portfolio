@@ -158,6 +158,7 @@ test.describe('links and navigation', () => {
     await page.goto('/');
     await page.keyboard.press('Tab'); // skip link
     await page.keyboard.press('Tab'); // wordmark
+    await page.keyboard.press('Tab'); // theme toggle (sits just before the menu button)
     await page.keyboard.press('Tab'); // summary
     await expect(menu.locator('summary')).toBeFocused();
     await page.keyboard.press('Enter');
@@ -202,8 +203,8 @@ test.describe('keyboard, focus and targets', () => {
       // focus order: skip link, wordmark, then the header navigation (or the menu button) in reading order
       expect(seen[0]).toBe('Skip to content');
       expect(seen[1]).toBe(site.profile.name);
-      if (name === 'desktop') expect(seen.slice(2, 7)).toEqual(['Experience', 'RAG QA Lab', 'FinTech Ledger', 'CV', 'Contact']);
-      else expect(seen[2]).toMatch(/^Menu/);
+      if (name === 'desktop') { expect(seen.slice(2, 7)).toEqual(['Experience', 'RAG QA Lab', 'FinTech Ledger', 'CV', 'Contact']); expect(seen[7]).toMatch(/^Light/); }
+      else { expect(seen[2]).toMatch(/^Light/); expect(seen[3]).toMatch(/^Menu/); }
       // the hero buttons and the contact details are reachable
       expect(seen).toContain('Download CV');
       expect(seen).toContain(site.contact.email);
@@ -227,7 +228,10 @@ test.describe('performance and hygiene', () => {
     expect(errors).toEqual([]);
     expect(external).toEqual([]);
     expect(scripts).toEqual([]);
-    expect(await page.locator('script').count()).toBe(0);
+    // Exactly one script: the inline theme script. No external scripts.
+    expect(await page.locator('script[src]').count()).toBe(0);
+    expect(await page.locator('script').count()).toBe(1);
+    expect(await page.locator('script').first().textContent()).toContain('localStorage');
     expect(fonts.length).toBeGreaterThan(0);
     expect(fonts.every((s) => s === 200)).toBe(true);
     const loaded = await page.evaluate(() => [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family).join(' '));
@@ -240,9 +244,18 @@ test.describe('performance and hygiene', () => {
   });
 });
 
+// The theme comes from the site's own saved preference, not the OS. Emulate the OPPOSITE OS setting so every
+// theme-dependent test also proves the OS setting is ignored.
+function useTheme(scheme) {
+  test.use({ colorScheme: scheme === 'light' ? 'dark' : 'light' });
+  test.beforeEach(async ({ page }) => {
+    if (scheme === 'light') await page.addInitScript(() => localStorage.setItem('theme', 'light'));
+  });
+}
+
 for (const scheme of SCHEMES) {
   test.describe(`${scheme} mode`, () => {
-    test.use({ colorScheme: scheme });
+    useTheme(scheme);
 
     for (const [name, viewport] of [['desktop', DESKTOP], ['mobile', MOBILE]]) {
       test(`axe: no violations (${name}) — automated only, not a WCAG compliance claim`, async ({ page }) => {

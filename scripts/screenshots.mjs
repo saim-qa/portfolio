@@ -26,6 +26,7 @@ try {
   for (const scheme of ['light', 'dark']) {
     for (const [name, width, height] of [['1280', 1280, 900], ['768', 768, 1024], ['375', 375, 812]]) {
       const ctx = await browser.newContext({ viewport: { width, height }, colorScheme: scheme, deviceScaleFactor: 1 });
+      if (scheme === 'light') await ctx.addInitScript(() => localStorage.setItem('theme', 'light'));
       const page = await ctx.newPage();
       await page.goto(base);
       await page.evaluate(() => document.fonts.ready);

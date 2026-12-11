@@ -22,6 +22,21 @@ const canonicalHref = new URL(Astro.url.pathname, Astro.site).href;
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- The site's only script: applies a saved theme before first paint and handles the theme toggle.
+         Dark is the default. Nothing else on the site runs script. -->
+    <script is:inline>
+      (function () {
+        var d = document.documentElement;
+        try { if (localStorage.getItem('theme') === 'light') d.dataset.theme = 'light'; } catch (e) {}
+        document.addEventListener('click', function (e) {
+          if (!e.target.closest || !e.target.closest('[data-theme-toggle]')) return;
+          var next = d.dataset.theme === 'light' ? 'dark' : 'light';
+          d.dataset.theme = next;
+          try { localStorage.setItem('theme', next); } catch (e2) {}
+        });
+      })();
+    </script>
+    <noscript><style>html .theme-toggle { display: none; }</style></noscript>
     <title>{title}</title>
     <meta name="description" content={description} />
     {canonical && <link rel="canonical" href={canonicalHref} />}
