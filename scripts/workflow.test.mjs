@@ -106,10 +106,11 @@ test('only first-party actions/* are used, pinned to a major version', () => {
   for (const u of uses) assert.match(u, /^actions\/[a-z-]+@v\d+$/, u);
 });
 
-test('the only secret referenced is CONFIDENTIAL_NAMES, and it is never echoed', () => {
-  const secrets = [...raw.matchAll(/secrets\.([A-Za-z0-9_]+)/g)].map((m) => m[1]);
-  assert.deepEqual([...new Set(secrets)], ['CONFIDENTIAL_NAMES']);
-  assert.ok(!/echo[^\n]*CONFIDENTIAL_NAMES/.test(raw));
+test('the workflow references no repository secret at all (the confidential-names secret is retired)', () => {
+  const secrets = [...new Set([...raw.matchAll(/secrets\.([A-Za-z0-9_]+)/g)].map((m) => m[1]))];
+  assert.deepEqual(secrets, []);
+  assert.ok(!/CONFIDENTIAL_NAMES/.test(raw));
+  assert.ok(!/echo[^\n]*secrets\./.test(raw));
 });
 
 test('verify builds both stages with the commit, checks both, and tests the build that will be published', () => {

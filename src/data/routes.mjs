@@ -5,7 +5,7 @@ export const routes = [
   { id: 'experience', label: 'Experience', href: '/experience/', built: true },
   { id: 'rag-qa-lab', label: 'RAG QA Lab', href: '/projects/rag-qa-lab/', built: true },
   { id: 'fintech-ledger', label: 'FinTech Ledger', href: '/projects/fintech-ledger/', built: true },
-  { id: 'cv', label: 'CV', href: '/cv/', built: true },
+  // The nav item goes straight to the PDF; /cv/ stays as a minimal page. The PDF is not a page, so it is not a route of its own.
+  { id: 'cv', label: 'CV', href: '/cv/', navHref: '/cv.pdf', built: true },
   { id: 'contact', label: 'Contact', href: '/contact/', built: true },
-  { id: 'site-quality', label: 'Site quality', href: '/site-quality/', built: true },
 ];

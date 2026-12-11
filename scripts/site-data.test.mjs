@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { validateSite, BANNED_TEXT, EVIDENCE_CLASSES } from '../src/data/schema.mjs';
+import { validateSite, BANNED_TEXT, collectStrings } from '../src/data/schema.mjs';
 import { site } from '../src/data/site.mjs';
 import { routes } from '../src/data/routes.mjs';
 
@@ -13,53 +13,44 @@ test('the real site data is valid', () => {
   assert.deepEqual(problemsOf(clone()), []);
 });
 
-// ---- every claim must carry class, source and basis ----
-test('a fact without source, class or basis fails the build', () => {
-  for (const field of ['source', 'class', 'basis']) {
-    const d = clone(); delete d.projects[0].facts[0][field];
-    assert.ok(has(d, new RegExp(`projects\\.0\\.facts\\.0.*`)), `missing ${field} must be reported`);
-  }
+// ---- the annotation layer is gone and cannot creep back in ----
+function keysOf(v, out = new Set()) {
+  if (Array.isArray(v)) v.forEach((x) => keysOf(x, out));
+  else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) { out.add(k); keysOf(x, out); }
+  return out;
+}
+test('no source / basis / evidence-class fields remain anywhere in the site data', () => {
+  const keys = keysOf(site);
+  for (const k of ['source', 'basis', 'evidence', 'class', 'marks', 'tiers', 'notClaimed', 'checksReference']) assert.ok(!keys.has(k), `"${k}" must not be a field`);
 });
 
-test('empty or whitespace-only source/basis fail', () => {
-  const d = clone(); d.projects[0].facts[1].basis = '   ';
-  assert.ok(has(d, /facts\.1\.basis/));
-  const e = clone(); e.capabilities[0].pointers[0].source = '';
-  assert.ok(has(e, /capabilities\.0\.pointers\.0\.source/));
-});
-
-test('an unknown evidence class fails', () => {
-  const d = clone(); d.capabilities[1].pointers[1].class = 'verified';
-  assert.ok(has(d, /capabilities\.1\.pointers\.1\.class/));
-});
-
-test('a pointer, role, strip or limitation missing evidence fails', () => {
-  const a = clone(); delete a.capabilities[2].pointers[0].basis; assert.ok(has(a, /capabilities\.2\.pointers\.0/));
-  const b = clone(); delete b.roles[0].source; assert.ok(has(b, /roles\.0/));
-  const c = clone(); delete c.projects[0].strips[0].basis; assert.ok(has(c, /strips\.0/));
-  const d = clone(); delete d.projects[1].limit.source; assert.ok(has(d, /limit/));
-});
-
-test('unknown extra fields are rejected (strict schema)', () => {
+test('unknown extra fields are rejected (strict schema), including re-adding evidence fields', () => {
   const d = clone(); d.projects[0].facts[0].verified = true;
   assert.ok(problemsOf(d).length > 0);
+  const e = clone(); e.projects[0].facts[0].source = 'dataset.json';
+  assert.ok(problemsOf(e).length > 0, 'a source field must be rejected');
+  const f = clone(); f.roles[0].basis = 'Stated on the CV';
+  assert.ok(problemsOf(f).length > 0, 'a basis field must be rejected');
 });
 
-test('a CI-record claim needs a permalink to a public GitHub run', () => {
-  const d = clone(); d.projects[1].facts[0].class = 'ci';
-  assert.ok(has(d, /permalink/));
-  d.projects[1].facts[0].permalink = 'https://example.com/run/1';
-  assert.ok(problemsOf(d).length > 0, 'non-GitHub permalink must fail');
-  d.projects[1].facts[0].permalink = 'https://github.com/saim-qa/fintech-transaction-qa/actions/runs/1';
-  assert.deepEqual(problemsOf(d), []);
-});
-
-test('a limitation must use the limit class', () => {
-  const d = clone(); d.projects[0].limit.class = 'static';
-  assert.ok(has(d, /limit\.class/));
+test('the displayed text carries no source/basis annotation, commit hash, test id or file hash', () => {
+  const text = collectStrings(site).map((s) => s.value).join('\n');
+  assert.ok(!/\bSource:|\bBasis:|CV-stated|Static count|Implementation reference/.test(text));
+  assert.ok(!/\b[0-9a-f]{40,64}\b/.test(text.replace(site.cv.sha256, '')), 'no long hash outside the pinned CV hash');
+  // 7-character commit ids live only in the asOf / run-list data, never in prose
+  const prose = collectStrings({ ...site, projects: undefined, caseStudies: undefined }).map((s) => s.value).join('\n');
+  assert.ok(!/\b(b3af7d7|eb2a0c9|f1c9e5d)\b/.test(prose));
+  const cases = collectStrings(site.caseStudies, [], '').filter((s) => !/\.(commit)$/.test(s.path) && !/asOf|runs\[|featured\[/.test(s.path)).map((s) => s.value).join('\n');
+  assert.ok(!/\(A\d+b?\b|\(S-0\d|\bC26\b|\bX02\b/.test(cases), 'no test ids in case-study prose');
 });
 
 // ---- structure ----
+test('a CI-run link must point at GitHub', () => {
+  const runs = (d) => d.caseStudies.fintechLedger.sections.flatMap((s) => s.blocks).find((b) => b.type === 'runs');
+  const a = clone(); runs(a).featured[0].permalink = 'https://example.com/run/1'; assert.ok(problemsOf(a).length > 0);
+  const b = clone(); runs(b).permalink = 'http://github.com/saim-qa/x'; assert.ok(problemsOf(b).length > 0);
+});
+
 test('strip parts must add up to the declared total', () => {
   const d = clone(); d.projects[0].strips[0].parts[0].count += 1;
   assert.ok(has(d, /parts add up to 57, not 56/));
@@ -77,17 +68,23 @@ test('exactly two projects, RAG first as flagship, FinTech second as supporting'
   const d = clone(); d.projects[0].tier = 'supporting'; assert.ok(problemsOf(d).length > 0);
 });
 
-test('five capabilities, numbered in order; five evidence-key entries', () => {
-  const a = clone(); a.capabilities[2].n = 7; assert.ok(has(a, /numbered 1\.\.5/));
-  const b = clone(); b.capabilities.pop(); assert.ok(problemsOf(b).length > 0);
-  const c = clone(); c.key.pop(); assert.ok(problemsOf(c).length > 0);
-  // The Home key explains the five classes Home uses; "ref" appears only on the Site quality and CV pages.
-  assert.deepEqual([...new Set(site.key.map((k) => k.class))].sort(), EVIDENCE_CLASSES.filter((c) => c !== "ref").sort());
+test('home facts: each project names one of its own facts, the run fact matches the run list, career facts are approved Experience figures', () => {
+  const a = clone(); a.projects[0].homeFactId = 'nope'; assert.ok(has(a, /is not one of the project's facts/));
+  const b = clone(); b.projects[1].facts.find((x) => x.id === 'fin-runs').value = '14/14'; assert.ok(has(b, /must match the run list/));
+  const c = clone(); c.profile.careerFactIds[0] = 'devices-x'; assert.ok(has(c, /not one of the approved Experience figures/));
+  const d = clone(); d.profile.careerFactIds.pop(); assert.ok(problemsOf(d).length > 0);
+  assert.deepEqual(site.profile.careerFactIds, ['years', 'rbac', 'users']);
+});
+
+test('the homepage intro stays short and the removed home sections are not in the data', () => {
+  assert.ok(site.profile.intro.split(/\s+/).length <= 50, 'intro is at most 50 words');
+  for (const k of ['capabilities', 'preview', 'qualityNote']) assert.equal(k in site, false, k);
+  assert.equal('strip' in site.profile, false);
+  for (const p of site.projects) assert.equal('limit' in p, false);
 });
 
 test('route references must exist in the registry', () => {
   const a = clone(); a.projects[0].routeId = 'nope'; assert.ok(has(a, /not in the route registry/));
-  const b = clone(); b.qualityNote.routeId = 'nope'; assert.ok(has(b, /quality-note route/));
   const c = clone(); c.routes.push({ ...c.routes[0] }); assert.ok(has(c, /duplicate route ids/));
 });
 
@@ -104,7 +101,7 @@ test('banned content anywhere in the data fails the build', () => {
     ['Python as a skill', (d) => { d.profile.intro += ' I also use Python.'; }],
     ['a RAG repository link', (d) => { d.projects[0].description += ' See https://github.com/saim-qa/rag-qa-lab'; }],
     ['an excluded claim (99.8)', (d) => { d.roles[0].summary += ' Held integrity at 99.8% across 500K+ records.'; }],
-    ['an excluded claim (15 Postman)', (d) => { d.capabilities[4].pointers[1].text = '15 Postman requests'; }],
+    ['an excluded claim (15 Postman)', (d) => { d.projects[1].description += ' 15 Postman requests.'; }],
     ['open to opportunities', (d) => { d.profile.intro += ' Open to opportunities.'; }],
   ];
   for (const [label, mutate] of cases) {
@@ -124,24 +121,41 @@ test('the built flag agrees with src/pages for every route (no stubs, no dead li
   for (const r of routes) assert.equal(pageFile(r.href), r.built, `${r.id}: built=${r.built} but page exists=${pageFile(r.href)}`);
 });
 
-test('M5 invariant: Experience, CV, Contact, Site quality and both case studies are built', () => {
-  assert.deepEqual(routes.filter((r) => r.built).map((r) => r.id).sort(), ['contact', 'cv', 'experience', 'fintech-ledger', 'rag-qa-lab', 'site-quality']);
+test('invariant: Experience, CV, Contact and both case studies are built; Site quality is gone', () => {
+  assert.deepEqual(routes.filter((r) => r.built).map((r) => r.id).sort(), ['contact', 'cv', 'experience', 'fintech-ledger', 'rag-qa-lab']);
+  assert.ok(!existsSync(new URL('../src/pages/site-quality.astro', import.meta.url)), 'the page file is deleted');
+  assert.ok(!existsSync(new URL('../src/data/quality.mjs', import.meta.url)), 'the data file is deleted');
+  assert.equal('quality' in site, false);
+  assert.equal('siteQuality' in site.pages, false);
+  assert.ok(!routes.some((r) => /quality/.test(r.id + r.href)));
 });
 
-// ---- M4: Experience, CV, Site quality ----
+test('the CV nav item goes straight to the PDF, and the PDF is not a route of its own', () => {
+  const cvRoute = routes.find((r) => r.id === 'cv');
+  assert.equal(cvRoute.href, '/cv/');
+  assert.equal(cvRoute.navHref, '/cv.pdf');
+  assert.equal(cvRoute.navHref, site.cv.path);
+  assert.ok(routes.filter((r) => r.id !== 'cv').every((r) => r.navHref === undefined));
+  assert.ok(!routes.some((r) => r.href.endsWith('.pdf')), 'smoke-live fetches every route href and expects one h1');
+  const bad = clone(); bad.routes.find((r) => r.id === 'cv').navHref = 'https://example.com/x.pdf'; assert.ok(problemsOf(bad).length > 0);
+});
+
+test('Contact states where I am based, and nothing about availability', () => {
+  assert.match(site.pages.contact.lede, /Lahore, Pakistan/);
+  assert.ok(!/open to|available for|hiring|looking for/i.test(site.pages.contact.lede));
+});
+
+// ---- Experience and CV ----
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { cv } from '../src/data/cv.mjs';
 
-test('Experience publishes exactly the five approved figures, all CV-stated', () => {
+test('Experience publishes exactly the five approved figures', () => {
   assert.deepEqual(site.experience.figures.map((f) => f.id).sort(), ['devices', 'rbac', 'team', 'users', 'years']);
-  assert.ok(site.experience.figures.every((f) => f.class === 'cv'));
-  const extra = clone(); extra.experience.figures.push({ ...extra.experience.figures[0], id: 'defects', value: '120+', label: 'x' });
+  const extra = clone(); extra.experience.figures.push({ id: 'defects', value: '120+', label: 'x' });
   assert.ok(problemsOf(extra).length > 0, 'a sixth figure must fail');
   const swapped = clone(); swapped.experience.figures[2].id = 'coverage';
   assert.ok(has(swapped, /only the five approved figures/));
-  const wrongClass = clone(); wrongClass.experience.figures[0].class = 'static';
-  assert.ok(has(wrongClass, /must use the "cv" class/));
 });
 
 test('no number other than the five approved figures (and education years) appears in Experience text', () => {
@@ -152,6 +166,11 @@ test('no number other than the five approved figures (and education years) appea
   assert.deepEqual(unexpected, []);
 });
 function collect(v, out = []) { if (typeof v === 'string') out.push({ value: v }); else if (Array.isArray(v)) v.forEach((x) => collect(x, out)); else if (v && typeof v === 'object') Object.values(v).forEach((x) => collect(x, out)); return out; }
+
+test('Experience is not framed with self-reporting disclaimers', () => {
+  const text = collect(site.experience).map((s) => s.value).join('\n');
+  assert.ok(!/self-reported|independently|not verified|CV-stated/i.test(text));
+});
 
 test('training: only Neo4j GraphAcademy may be named as an issuer; the Testworthy title is exact', () => {
   const d = clone(); d.experience.training.courses[1].issuer = 'Cypress';
@@ -167,39 +186,7 @@ test('experience details and skills must name real roles and cover each role onc
   const c = clone(); c.experience.details[1].roleId = 'teamsolve'; assert.ok(has(c, /exactly once/));
 });
 
-test('Experience evidence: every group, skills, training and education carry class, source and basis', () => {
-  for (const d of site.experience.details) assert.ok(d.class && d.source && d.basis, d.roleId);
-  const d = clone(); delete d.experience.details[0].basis; assert.ok(has(d, /experience\.details\.0\.basis/));
-  const e = clone(); delete e.experience.training.source; assert.ok(has(e, /experience\.training\.source/));
-});
-
-test('Site quality: checks may only be described by a source reference; no run results or CI claims', () => {
-  const d = clone(); d.quality.checksReference.class = 'observed'; assert.ok(has(d, /must use the "ref"/));
-  const e = clone(); e.quality.status.text += ' The CI passed on every commit.'; assert.ok(has(e, /CI result claim/));
-  const f = clone(); f.quality.intro += ' The site is WCAG 2.2 AA compliant.'; assert.ok(has(f, /accessibility-standard compliance claim/));
-  const g = clone(); g.quality.intro += ' See the build passing badge.'; assert.ok(has(g, /CI result claim/));
-  const h = clone(); h.quality.status.class = 'static'; assert.ok(has(h, /limitation must use the "limit" class/));
-});
-
-test('Site quality reference guard: only the "ref" class is accepted for the described checks', () => {
-  const GUARD = /the described checks must use the "ref" \(source reference\) class/;
-  // valid: the shipped data, and an explicitly rebuilt reference with the ref class, both pass with no problems
-  assert.equal(site.quality.checksReference.class, 'ref');
-  assert.deepEqual(problemsOf(clone()), []);
-  const ok = clone(); ok.quality.checksReference = { class: 'ref', source: 'The path shown on each card', basis: 'Described from the files; no run is shown.' };
-  assert.deepEqual(problemsOf(ok), []);
-  // invalid: every other class that carries no extra requirement is rejected by the guard itself
-  for (const cls of ['observed', 'static', 'cv', 'limit']) {
-    const bad = clone(); bad.quality.checksReference.class = cls;
-    const found = problemsOf(bad);
-    assert.ok(found.some((p) => GUARD.test(p)), cls + ' must be rejected by the ref guard; got: ' + found.join(' | '));
-  }
-  // a missing reference is rejected too (the schema requires it)
-  const missing = clone(); delete missing.quality.checksReference;
-  assert.ok(has(missing, /quality\.checksReference/));
-});
-
-test('M4 content rules still hold: no Python, no excluded claims, no "unseen", no open-to-opportunities', () => {
+test('content rules still hold: no Python, no excluded claims, no "unseen", no open-to-opportunities', () => {
   const text = collect(site).map((s) => s.value).join('\n');
   for (const re of [/python/i, /99\.[78]/, /500\s?K\+/i, /unseen/i, /open to (work|opportunit)/i]) assert.ok(!re.test(text), String(re));
 });
@@ -208,6 +195,7 @@ test('M4 content rules still hold: no Python, no excluded claims, no "unseen", n
 test('static/cv.pdf matches the pinned SHA-256 and size, and is the only document in static/', () => {
   const buf = readFileSync(new URL('../static/cv.pdf', import.meta.url));
   assert.equal(createHash('sha256').update(buf).digest('hex'), cv.sha256);
+  assert.equal(cv.sha256, '9d61a19e457fb5ccb06961e4b35f6c5fae770bd2ec4bc52303eb65738b65f729');
   assert.equal(buf.length, cv.bytes);
   const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(new URL(e.name + '/', dir)) : [new URL(e.name, dir).pathname]));
   const docs = walk(new URL('../static/', import.meta.url)).filter((p) => /\.(pdf|docx?|png)$/i.test(p));
@@ -220,13 +208,12 @@ test('the CV data cannot drift: schema rejects a bad hash or a different path', 
   const b = clone(); b.cv.path = '/other.pdf'; assert.ok(problemsOf(b).length > 0);
 });
 
-// ---- case studies (M5) ----
+// ---- case studies ----
 const rag = (d) => d.caseStudies.ragQaLab;
 const fin = (d) => d.caseStudies.fintechLedger;
 const blocks = (cs, type) => cs.sections.flatMap((s) => s.blocks).filter((b) => b.type === type);
 
-test('case studies: the shipped data is valid and each agrees with its Home project summary', () => {
-  assert.deepEqual(problemsOf(clone()), []);
+test('case studies: each agrees with its Home project summary', () => {
   assert.equal(rag(site).asOf.commit, site.projects[0].asOf.commit);
   assert.equal(fin(site).asOf.commit, site.projects[1].asOf.commit);
 });
@@ -236,61 +223,90 @@ test('case studies: the as-of commit and date must match the Home project summar
   const b = clone(); fin(b).asOf.date = '2026-12-03'; assert.ok(has(b, /as-of commit and date must match/));
 });
 
-test('case studies: RAG QA Lab may not use CI evidence or link its private repository; FinTech Ledger must link its public one', () => {
-  const a = clone(); rag(a).sections[0].blocks[0].items[0].evidence = { class: 'ci', source: 'x', basis: 'y', permalink: 'https://github.com/saim-qa/fintech-transaction-qa/actions/runs/1' };
-  assert.ok(has(a, /no CI record and may not use the "ci" class/));
+test('case studies: RAG QA Lab may not show CI runs or link its private repository; FinTech Ledger must link its public one', () => {
+  const a = clone(); rag(a).sections[0].blocks.push(structuredClone(blocks(fin(site), 'runs')[0]));
+  assert.ok(has(a, /no public CI record and may not show CI runs/));
   const b = clone(); rag(b).repo = { url: 'https://github.com/saim-qa/fintech-transaction-qa', label: 'x' }; assert.ok(has(b, /not public and may not be linked/));
   const c = clone(); delete fin(c).repo; assert.ok(has(c, /links its public repository/));
   const d = clone(); fin(d).repo.url = 'https://github.com/saim-qa/rag-qa-lab'; assert.ok(problemsOf(d).length > 0);
 });
 
-test('case studies: every claim and figure needs evidence, its own or its group’s', () => {
-  const a = clone(); const claims = blocks(rag(a), 'claims').find((b) => !b.shared); delete claims.items[0].evidence;
-  assert.ok(has(a, /needs its own evidence or a shared evidence record/));
-  const b = clone(); const figs = blocks(rag(b), 'figures')[0]; delete figs.shared; assert.ok(has(b, /figure needs its own evidence/));
-  const c = clone(); delete blocks(rag(c), 'claims')[0].items[0].evidence.basis; assert.ok(problemsOf(c).length > 0);
-  const d = clone(); rag(d).limitations.items[0].class = 'static'; assert.ok(has(d, /limitation must use the "limit" class/));
-});
-
-test('case studies: CI runs need the "ci" class and a permalink, and must match the run list and its counts', () => {
+test('case studies: CI runs must match the run list and its counts', () => {
   const runs = (d) => blocks(fin(d), 'runs')[0];
-  const a = clone(); delete runs(a).featured[0].evidence.permalink; assert.ok(has(a, /requires a permalink/));
-  const b = clone(); runs(b).featured[0].evidence.class = 'static'; assert.ok(has(b, /needs the "ci" class and a permalink/));
   const c = clone(); runs(c).featured[0].commit = 'abcdef0'; assert.ok(has(c, /featured run must match its entry/));
   const d = clone(); runs(d).runs[3].result = 'failure'; assert.ok(has(d, /run summary must state the counts/));
   const e = clone(); runs(e).runs[5].n = 99; assert.ok(has(e, /run numbers must be consecutive/));
-  const f = clone(); runs(f).featured[0].evidence.permalink = 'https://example.com/run/14'; assert.ok(problemsOf(f).length > 0);
 });
 
 test('case studies: FinTech request groups must add up to the headline static counts', () => {
   const g = (d) => blocks(fin(d), 'groups')[0];
   const a = clone(); g(a).items[0].pmTests += 1; assert.ok(has(a, /pm\.test counts add up to 78/));
-  const b = clone(); g(b).items[0].requests.pop(); assert.ok(has(b, /request groups add up to 17/));
+  const b = clone(); g(b).items[0].requests -= 1; assert.ok(has(b, /request groups add up to 17/));
 });
 
 test('case studies: references to Home project facts and strips must exist; section ids are unique', () => {
   const a = clone(); blocks(rag(a), 'project-facts')[0].ids.push('nope'); assert.ok(has(a, /project fact "nope" does not exist/));
   const b = clone(); blocks(rag(b), 'strip')[0].ref = 'nope'; assert.ok(has(b, /strip "nope" does not exist/));
   const c = clone(); rag(c).sections[1].id = rag(c).sections[0].id; assert.ok(has(c, /duplicate section ids/));
-  const d = clone(); rag(d).sections.length = 4; assert.ok(problemsOf(d).length > 0, 'a case study keeps at least five sections');
-  const e = clone(); rag(e).notClaimed.items.length = 2; assert.ok(problemsOf(e).length > 0, 'a claims-not-made list cannot be shortened to a token gesture');
+  const d = clone(); rag(d).sections.length = 3; assert.ok(problemsOf(d).length > 0, 'a case study keeps at least four sections');
 });
 
 test('case studies: the content bans apply to them too (817, unseen, Python, a RAG repository link, CI results)', () => {
   const cases = [
-    ['the 817-test claim', (d) => { rag(d).lede += ' 817 tests passed.'; }],
+    ['the 817-test claim', (d) => { rag(d).summary.project += ' 817 tests passed.'; }],
     ['unseen', (d) => { rag(d).sections[1].lead[1] += ' It is an unseen test set.'; }],
     ['Python', (d) => { rag(d).sections[0].lead[0] += ' Written in Python.'; }],
     ['a RAG repository link', (d) => { rag(d).sections[0].lead[0] += ' See https://github.com/saim-qa/rag-qa-lab'; }],
-    ['a CI result claim', (d) => { fin(d).lede += ' The CI passed on every commit.'; }],
+    ['a CI result claim', (d) => { fin(d).summary.result += ' The CI passed on every commit.'; }],
   ];
   for (const [label, mutate] of cases) { const d = clone(); mutate(d); assert.ok(problemsOf(d).some((p) => /contains/.test(p)), label); }
 });
 
-test('case studies: the claims-not-made and limitation sections exist and carry no run totals', () => {
+test('case studies: each states its limitations once and carries no run totals', () => {
   for (const cs of [rag(site), fin(site)]) {
-    assert.ok(cs.limitations.items.length >= 5 && cs.notClaimed.items.length >= 5);
-    const { notClaimed, ...claimsMade } = cs; // the claims-not-made list may name what it refuses to say
-    assert.ok(!/\b(tests?|assertions?) (passed|passing)\b/i.test(JSON.stringify(claimsMade)), 'no pass totals');
+    assert.ok(cs.limitations.items.length >= 3);
+    assert.ok(!/\b(tests?|assertions?) (passed|passing)\b/i.test(JSON.stringify(cs)), 'no pass totals');
   }
+});
+
+test('RAG QA Lab does not say or imply that no real model was ever used', () => {
+  const text = collectStrings(site).map((s) => s.value).join('\n');
+  assert.ok(!/no real model was evaluated|no real-model evaluation|never (used|run|tested) (a )?real model/i.test(text));
+});
+
+test('case studies: a three-line summary is required, and each study stays short', () => {
+  for (const cs of [rag(site), fin(site)]) {
+    assert.deepEqual(Object.keys(cs.summary), ['project', 'did', 'result']);
+    const words = JSON.stringify([cs.summary, cs.sections, cs.limitations]).split(/\s+/).length;
+    assert.ok(words < 1200, cs.id + ' source text is ' + words + ' words');
+  }
+  const a = clone(); delete rag(a).summary.did; assert.ok(problemsOf(a).length > 0);
+  const b = clone(); rag(b).lede = 'x'; assert.ok(problemsOf(b).length > 0, 'the old lede field is gone');
+});
+
+test('RAG QA Lab separates the fake-model automated tests from manual local-model testing, with no results claimed', () => {
+  const text = collectStrings(rag(site)).map((s) => s.value).join('\n');
+  assert.match(text, /automated answer-path tests use a fake model/i);
+  assert.match(text, /by hand against a local Ollama model/);
+  assert.match(text, /not recorded in the repository, so no results are published/);
+  assert.ok(!/qwen|llama\d|\d+ of \d+ manual|manual(ly)? (tested|verified) \d+/i.test(text), 'no model name or manual results');
+  assert.ok(!/github\.com\/saim-qa\/[^\s]*rag/i.test(text));
+});
+
+test('TeamSolve product names are exact: Knowledge Twin, Twin Connect and TwinConnect AI Chat', () => {
+  const text = collect([site.experience, site.roles]).map((x) => x.value).join('\n');
+  assert.match(text, /Knowledge Twin is TeamSolve’s product, built on the Twin Connect platform/);
+  assert.match(text, /TwinConnect AI Chat/);
+  assert.ok(!/Twin ?Connect AI Chat/.test(text.replace(/TwinConnect AI Chat/g, '')), 'the AI chat feature is always spelled TwinConnect AI Chat');
+  assert.ok(!/Knowledge ?Twin/.test(text.replace(/Knowledge Twin/g, '')), 'Knowledge Twin is always two words');
+  assert.ok(!/Twin ?Connect/.test(text.replace(/TwinConnect AI Chat/g, '').replace(/Twin Connect/g, '')), 'the platform is always Twin Connect (two words) outside the feature name');
+});
+
+test('the TeamSolve role is grouped into four themed groups plus ownership, with the confirmed areas present and no new figures', () => {
+  const d = site.experience.details.find((x) => x.roleId === 'teamsolve');
+  assert.deepEqual(d.groups.map((g) => g.heading), ['AI and knowledge-management QA', 'Enterprise operational workflows', 'Integration and data-quality testing', 'Security, access control and automation', 'Ownership and collaboration']);
+  const text = d.groups.flatMap((g) => g.items).join('\n');
+  for (const k of [/natural-language queries/, /dashboard observations and alerts/, /source citations/, /inspections, daily rounds and preventive-maintenance/, /GIS, maps and spatial asset tracking/, /sampling, laboratory and compliance/, /offline and mobile/, /audit logs, log books and activity history/, /Excel and PDF exports/, /scheduled reports/, /CMMS, SCADA, laboratory/, /tenant isolation, single sign-on \(SSO\) and multi-factor authentication \(MFA\)/, /15\+ roles/, /QA team of 6/]) assert.match(text, k);
+  assert.ok(!/\bSOC 2\b|\bISO\b|27001|single-tenant|50%|\$/i.test(text), 'no marketing or security-certification claims are borrowed from the website');
+  assert.ok(site.roles.find((r) => r.id === 'teamsolve').summary.startsWith('Knowledge Twin on the Twin Connect platform'));
 });

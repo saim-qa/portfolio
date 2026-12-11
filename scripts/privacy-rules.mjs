@@ -1,5 +1,4 @@
 // Content-integrity rules for built text. Pure functions so they can be unit-tested.
-import { findNames } from './names.mjs';
 import { APPROVED_PHONE_LAST10 } from './approved-contact.mjs';
 
 // Candidate phone numbers: a digit run (with spaces, dots, dashes, parentheses) of 10+ digits.
@@ -43,10 +42,9 @@ export const RULES = [
   { name: 'staging/placeholder leak', re: /lorem ipsum|TODO|FIXME/i },
 ];
 
-/** Returns a list of problems for one file's text. Never includes a confidential term. */
-export function scanText(text, names) {
+/** Returns a list of problems for one file's text. */
+export function scanText(text) {
   const problems = [];
-  for (const i of findNames(text, names)) problems.push(`confidential term (list entry #${i})`);
   const scrubbed = stripCiPermalinks(stripApprovedPhone(text));
   for (const r of RULES) if (r.re.test(scrubbed)) problems.push(r.name);
   return problems;

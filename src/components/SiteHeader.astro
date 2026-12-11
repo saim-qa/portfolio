@@ -1,6 +1,6 @@
 ---
 import { site } from '../data/site.mjs';
-const items = site.routes.filter((r) => r.id !== 'site-quality');
+const items = site.routes;
 const here = Astro.url.pathname.replace(/\/?$/, '/');
 ---
 <header class="masthead">
@@ -10,7 +10,7 @@ const here = Astro.url.pathname.replace(/\/?$/, '/');
       <ul>
         {items.map((r) => (
           <li>
-            {r.built ? <a href={r.href} aria-current={here === r.href ? 'page' : undefined}>{r.label}</a> : <span class="pending">{r.label}<span class="sr-only"> (not yet available)</span></span>}
+            {r.built ? <a href={r.navHref ?? r.href} aria-current={!r.navHref && here === r.href ? 'page' : undefined}>{r.label}</a> : <span class="pending">{r.label}<span class="sr-only"> (not yet available)</span></span>}
           </li>
         ))}
       </ul>
@@ -21,7 +21,7 @@ const here = Astro.url.pathname.replace(/\/?$/, '/');
         <ul>
           {items.map((r) => (
             <li>
-              {r.built ? <a href={r.href} aria-current={here === r.href ? 'page' : undefined}>{r.label}</a> : <span class="pending">{r.label}<span class="sr-only"> (not yet available)</span></span>}
+              {r.built ? <a href={r.navHref ?? r.href} aria-current={!r.navHref && here === r.href ? 'page' : undefined}>{r.label}</a> : <span class="pending">{r.label}<span class="sr-only"> (not yet available)</span></span>}
             </li>
           ))}
         </ul>

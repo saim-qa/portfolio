@@ -4,9 +4,9 @@ Static portfolio site for a Senior QA Engineer, built with [Astro](https://astro
 database, CMS or server-side rendering. The site is meant to be served from GitHub Pages at
 `https://saim-qa.github.io/` (user site, so no `base` path).
 
-> **Status:** this is the `astro-rebuild` branch. Home, Experience, CV, Contact, Site quality and the
-> 404 page, and both case studies (RAG QA Lab and FinTech Ledger), are built with real, evidence-labelled content. The previous Next.js site lives on `main` and at the `legacy-next-vercel` tag, and is still what
-> Vercel serves. A `noindex` staging build of this branch is live at `https://saim-qa.github.io/`; production has not been deployed.
+> **Status:** an Astro static site. Home, Experience, CV, Contact, the 404 page and both
+> case studies (RAG QA Lab and FinTech Ledger) are built. Production is served from `main` at
+> `https://saim-qa.github.io/`. The UI-simplification work is on the `ui-simplification` branch and is not yet deployed.
 
 ## Requirements
 
@@ -49,7 +49,7 @@ A bare `npx astro build` is expected to fail.
 All of these run locally and in `.github/workflows/site.yml`.
 
 ```bash
-# Unit tests: deploy guard, confidential-names parsing, privacy rules, site-data schema,
+# Unit tests: deploy guard, privacy rules, site-data schema,
 # workflow invariants, live-smoke logic
 npm run test:guard
 
@@ -57,7 +57,7 @@ npm run test:guard
 node scripts/check-seo.mjs      --stage <stage> --dir build/<stage>
 node scripts/check-links.mjs                    --dir build/<stage>
 node scripts/check-budgets.mjs                  --dir build/<stage>
-CONFIDENTIAL_NAMES="..." node scripts/check-privacy.mjs --dir build/<stage>
+node scripts/check-privacy.mjs                   --dir build/<stage>
 
 # Browser tests (Playwright + axe) against the staging build; build staging first
 npx playwright test
@@ -67,8 +67,8 @@ npx playwright test
   canonical URL on every page.
 - **Links:** every internal `href`/`src` and `#fragment` resolves inside the build; no `http:` URLs.
 - **Budgets:** per-page HTML, total CSS, font sizes, and zero client-side JavaScript (for now).
-- **Browser tests (`tests/home.spec.mjs`):** exact copy, one `h1`, landmarks, evidence marks with
-  source and basis on every claim, unbuilt routes rendered as text, the mobile `<details>` menu (mouse
+- **Browser tests (`tests/home.spec.mjs`):** exact copy, one `h1`, landmarks, no annotation layer,
+  unbuilt routes rendered as text, the mobile `<details>` menu (mouse
   and keyboard), skip link, focus order, visible focus rings and 44px targets, no client JavaScript,
   no console errors, no third-party requests, same-origin fonts, axe in light and dark at desktop and
   mobile (and with the menu open), reflow at 320, 375, 768 and 1280px, forced-colors, and `noindex`
@@ -84,7 +84,6 @@ server and stops it afterwards.
 
 `scripts/check-privacy.mjs` scans the built text files. It fails the run on:
 
-- any term from a **confidential-names list** (confidential employer product and feature names),
 - any phone number **except the one approved public number** (see below), local filesystem paths
   and `/reference/` strings,
 - excluded legacy claims: `99.7`, `99.8`, `500K+`, `200+ test cases`, `95%`, `15 Postman`, and the
@@ -101,18 +100,7 @@ the number on the approved CV, which is shown on the site on purpose. It is held
 which a unit test enforces. Only that number, with its standard prefixes (`0`, `92`, `+92`, `0092`),
 is accepted. A different number, or the approved one with a digit added, still fails.
 
-**The confidential-names list is never stored in this repository.** It is one comma-separated line,
-for example `Alpha, Beta Gamma, R/S`:
-
-- Entries are trimmed, empty entries are ignored, and matching is literal and case-insensitive
-  (so `/`, `.`, `+` and similar characters are not special). Terms therefore cannot contain a comma.
-- A line break in the value is rejected; the list must be a single line.
-- In CI it comes from the GitHub Actions secret `CONFIDENTIAL_NAMES`, exposed as an environment
-  variable. Locally, set the `CONFIDENTIAL_NAMES` variable, or pass `--names-file <path>` pointing
-  at a file **outside** the repository that holds the same one-line value.
-- It **fails closed**: if the list is missing, or has no usable entries, the check fails. There is no
-  bypass flag.
-- It never prints a term. Findings cite only the file and the entry number.
+**No secret or external list is needed.** The check reads only the built files and the rules in `scripts/privacy-rules.mjs`. TeamSolve's public product names, Knowledge Twin and Twin Connect, are approved for public use and are not treated as confidential. (An earlier version scanned for a separate list of confidential employer names that was supplied through a `CONFIDENTIAL_NAMES` secret; that dependency has been removed.)
 
 ## Deployment model
 
@@ -173,9 +161,7 @@ repository ruleset that restricts creation, updates and deletion of `staging-*` 
 1. Settings -> Pages -> Source: *GitHub Actions*.
 2. Settings -> Environments -> `github-pages` -> deployment branches and tags: allow only branch
    `main` and tag pattern `staging-*` (remove "all branches" and any other rule).
-3. Settings -> Secrets and variables -> Actions -> secret `CONFIDENTIAL_NAMES` (one comma-separated
-   line; see *Privacy and content-integrity check*).
-4. Leave the variable `PRODUCTION_DEPLOY_ENABLED` unset until production cutover.
+3. Leave the variable `PRODUCTION_DEPLOY_ENABLED` unset until production cutover.
 
 ### Production cutover (separate authorization)
 
@@ -205,11 +191,10 @@ All Home-page content lives in typed, validated data under `src/data/`, not in t
 
 | File | Contents |
 |---|---|
-| `site.mjs` | profile, hero `preview` framing text, capabilities, projects (facts, dataset strips, limitation), roles, quality note |
+| `site.mjs` | profile, profile (headline, short intro, the ids of the three career facts shown in the hero), projects (facts, dataset strips, and which one fact each Home card shows), roles |
 | `routes.mjs` | the route registry |
 | `contact.mjs` | the contact details approved for public display |
 | `experience.mjs` | the Experience page: five figures, role responsibilities, skills by role, training, education |
-| `quality.mjs` | the Site quality page: what each check does and cannot show, and what has not been run |
 | `pages.mjs` | titles, descriptions and headline copy for the inner pages |
 | `cv.mjs` | the published CV's path, SHA-256, size and page count (plain module, no imports) |
 | `schema.mjs` | the build-time schema and banned-content rules |
@@ -217,72 +202,28 @@ All Home-page content lives in typed, validated data under `src/data/`, not in t
 `site.mjs` is parsed through `schema.mjs` when it is imported, so **`astro build` fails** if any
 rule is broken (`scripts/site-data.test.mjs` proves this with deliberately invalid fixtures):
 
-- Every fact, capability pointer, role, dataset strip and limitation needs an evidence **class**
-  (`observed`, `static`, `ci`, `cv`, `limit`), a **source** and a **basis**. Empty values fail.
-- A `ci` (CI record) claim also needs a permalink to a public GitHub run, so it cannot be used
-  until the run is captured.
-- A limitation must use the `limit` class. Strip parts must add up to the declared total, and the
-  headline count must match the strip.
+- Facts, pointers, limitations and strip parts are plain typed values with no evidence metadata. Strip parts
+  must add up to the declared total, and the headline count must match the strip.
 - There are exactly two projects, RAG QA Lab (flagship) first and FinTech Ledger (supporting) second.
 - The GitHub profile is fixed to `https://github.com/saim-qa`.
 - Banned anywhere in the data: the word "unseen", the 817-test claim, Python outside a project stack,
   a link to the RAG repository (its release review is incomplete), the excluded legacy claims and an
   "open to opportunities" call to action.
 
-**Hero evidence preview.** `src/components/HeroPreview.astro` renders the compact RAG QA Lab card beside
-the H1. It replaces the earlier empty figure placeholder; it is not the architecture figure, which is
-not built. Its framing text lives in the typed `preview` block in `site.mjs` (`label`, `notice`, `basis`,
-`linkText`, validated as a strict object in `schema.mjs`). The figures themselves are not stored there:
-the component reads the three headline numbers, their labels, evidence class and sources from the RAG
-QA Lab project's `facts`, and the mini strip from its `dataset-composition` strip, so the hero cannot
-drift from the panel below it. **These figures are dataset counts, not test-execution results**, and
-the card says so on the page (the `notice` and `basis` lines). Do not add pass rates, run results or
-architecture claims to it.
+**Home page.** Home is deliberately short: a hero (the fixed headline, a short intro, `Download CV` and `Contact` buttons, and three career facts read by id from the approved Experience figures), two project cards (a description and one stand-out fact each, read from the project's `facts` by `homeFactId`), and Experience in brief. Dataset strips, limitations and the full numbers live on the case-study pages. A project's `fin-runs` fact must agree with its run list, and career facts must be approved Experience figures; the schema enforces both.
 
-**Route registry.** Each destination has a `built` flag. While `built` is `false`, its label renders
-as non-interactive text (with "not yet available" for screen readers); there are no stub pages. When
-a page is added, flip the flag in the same change; `site-data.test.mjs` fails if the flag and
-`src/pages` disagree, and `check-links.mjs` stays strict.
-
-**Inner pages (M4).** `/experience/`, `/cv/`, `/contact/`, `/site-quality/` and `404.html` are built from the same
-typed data (`experience.mjs`, `quality.mjs`, `pages.mjs`, `cv.mjs`, `contact.mjs`); the role list is shared with Home.
-Rules the schema enforces:
-
-- **Experience** publishes exactly five self-reported figures (5+ years, a QA team of 6, 15+ RBAC roles,
-  12+ device/OS configurations, 10K+ dashboard users), all class `cv`. A sixth figure, or a change of
-  class, fails the build, and a unit test fails if any other number appears in the Experience text.
-  Employer product names are generalised. Only Neo4j GraphAcademy is named as a course issuer; the other
-  courses are listed by exact title.
-- **Site quality** only *describes* checks (class `static`). It states no counts, no run results and no
-  CI claim, because no run log is saved and no run records are cited. The schema bans
-  "CI passed/passing/badge" wording and any accessibility-standard compliance claim. Repository paths are
-  plain text, not links. To publish a workflow result, add `ci` evidence with its permalink and relax the
-  wording ban in the same change.
+- **Experience** has no figures band: the five approved figures (5+ years, a QA team of 6, 15+ RBAC roles, 12+ device/OS configurations, 10K+ dashboard users) live in the typed data, the Home hero reads three of them by id, and they appear in the role text. The schema still allows only those five, and a unit test fails if any other number appears in the Experience text. Each role keeps its role-specific bullets, and the skills table maps each skill to the roles where it was used. TeamSolve's public product names are used exactly: Knowledge Twin (the product), Twin Connect (the platform) and TwinConnect AI Chat (the AI chat feature). The TeamSolve bullets are grouped into AI and knowledge-management QA, enterprise operational workflows, integration and data-quality testing, security, access control and automation, and ownership; they describe what I tested, not the product's marketing claims. Only Neo4j GraphAcademy is named as a course issuer; the other courses are listed by exact title.
+- **CV** (`/cv/`) is a minimal page: one sentence, a prominent `Download CV (PDF)` button and the file facts. The `CV` item in the navigation links straight to `/cv.pdf` through the route's optional `navHref`; the PDF is deliberately not a route of its own, because the live smoke check fetches every route and expects a page with one `h1`.
+- **Contact** states where I am based (Lahore, PKT, UTC+5) and nothing about availability, lists email, phone, LinkedIn and GitHub once, and links the CV. It omits the dark contact band so the details are not repeated on the page that is about them.
+- **Site quality** was removed: the page, its data file, its route and the footer link are gone, so `/site-quality/` returns the 404 page and is not in the sitemap.
 - **404** is `noindex` in both stages, has no canonical address, and is excluded from the sitemap. The
   SEO check allows `noindex` on `404.html` only. GitHub Pages serves `404.html` for unknown paths.
-- **Contact** and **404** omit the dark contact band (the footer bar stays) so the details are not
-  repeated on the page that is about them.
+- **Navigation** (`SiteHeader.astro`, `nav.spec.mjs`): the current page is marked with `aria-current`, shown as bold text plus a solid underline bar on desktop and a bold label plus a left bar in the mobile menu, so it never relies on colour. Desktop items are at least 44 x 44px (including the short "CV" item, which links to `/cv.pdf`). The mobile menu is a `<details>` with full-width links of at least 48px. There is deliberately no JavaScript, so the menu closes only through its own button, not on Escape or an outside tap.
+- **404** omits the dark contact band (the footer bar stays).
 
-**Evidence labels on the page.** Counts of repository files are labelled *Static count*. *CI record*
-needs a permalink and is used only on the FinTech Ledger case study, for three public GitHub Actions
-runs. *Observed* is used only on the RAG QA Lab case study, for the one recorded local baseline run
-(its run file is not public; its SHA-256 is shown). *Implementation reference* (◇) marks a claim read from
-code, tests or documentation: neither a count nor a run. The mocked-model limitation for RAG QA Lab is
-stated explicitly. Test-count totals (such as the 817-test run) are not used until a runner log is saved.
+**What the pages claim.** Pages carry no per-line source or basis annotations. The rules that matter are enforced in the schema and tests instead: only FinTech Ledger may show CI runs (three public GitHub Actions permalinks), the private RAG repository is never linked, request and test counts are described as counts of what is written (not executed totals), and the automated RAG tests are described as using a fake model.
 
-**Case studies** (`/projects/rag-qa-lab/`, `/projects/fintech-ledger/`). Content lives in
-`src/data/case-studies/` (`common.mjs`, one file per study) and is validated by `caseStudySchema` in
-`schema.mjs`; there are no Astro content collections. `src/layouts/CaseStudy.astro` draws a study,
-`CaseBlock.astro` draws each block type (claims, figures, strips, request-path `Pipeline.astro`,
-coverage, request groups, ledger example, CI run history). A group of claims may share one evidence
-record, and each study has a required `scope` sentence (shown under the as-of line) saying what its
-sources are, so identical metadata is stated once. Three standard bases (implementation reference, run
-result, limitation) are listed once in the reading guide, and a line that uses one shows its source only;
-any other basis is shown in full on the line. Counts that also appear on Home are referenced by id, not
-retyped; the as-of commit must match the Home project summary; FinTech request groups must add up to
-the headline 18 and 77. The RAG QA Lab study may not use `ci` evidence or link its private repository.
-Run permalinks for the FinTech repository are exempt from the phone-number scan (only
-`https://github.com/saim-qa/fintech-transaction-qa/actions/runs/<11-digit id>`; see `stripCiPermalinks` in `scripts/privacy-rules.mjs`).
+**Case studies** (`/projects/rag-qa-lab/`, `/projects/fintech-ledger/`). Content lives in `src/data/case-studies/` (one file per study) and is validated by `caseStudySchema` in `schema.mjs`; there are no Astro content collections. Each page opens with a three-line `summary` (the project, what I did, the strongest result), then 5 to 6 short sections (target roughly 700 to 900 words), then one `Limitations` list: every important limitation is stated once, there. `src/layouts/CaseStudy.astro` draws a study and `CaseBlock.astro` draws each block type (claims, figures, strips, a note, the request-path `Pipeline.astro`, coverage, request groups, ledger table, CI run summary). Counts that also appear on Home are referenced by id, not retyped; FinTech request groups (counts only, no request names) must add up to the headline 18 and 77, and the 13/14 shown on Home must match the run list. The RAG QA Lab study may not show CI runs or link its private repository, and it separates the automated tests (a fake model) from manual testing against a local Ollama model, which is not recorded in the repository and so is described without results. The FinTech run list is kept as validated data, but the page shows a one-line summary and three run permalinks. Run permalinks for the FinTech repository are exempt from the phone-number scan (see `stripCiPermalinks` in `scripts/privacy-rules.mjs`).
 
 ## Static assets
 
@@ -312,21 +253,6 @@ publication. The Experience page deliberately repeats only five of its figures.
   public-edition PDF cannot ship; neither is referenced anywhere in the site.
 - **The old URL.** `/cv.pdf` is the same address the previous site used, so existing links keep working.
 
-## Evidence labels
-
-Every figure on the site will carry one of five labels, so a reader can see how it is known. The
-label name is always present as text, never conveyed by colour or glyph alone
-(`src/components/EvidenceMark.astro`).
-
-| Mark | Label | Meaning |
-|---|---|---|
-| ● | Observed | Seen in a run that can be pointed to |
-| ◆ | Static count | Counted from the source files |
-| ■ | CI record | Recorded by a public CI run |
-| ○ | CV-stated | Stated on the CV; not independently shown here |
-| ▲ | Limitation / not measured | Known gap, or not measured |
-| ◇ | Implementation reference | Points to the file a described check or the published CV comes from; not a count and not a run (used on Site quality, CV and both case studies; not in the Home key) |
-
 ## Fonts and licences
 
 Fonts are self-hosted (Latin subset) and licensed under the SIL Open Font License 1.1. The licence
@@ -344,10 +270,10 @@ requests to third-party font services.
 ```
 astro.config.mjs        site URL, SITE_STAGE guard, publicDir, sitemap (production only)
 src/layouts/Base.astro  document shell, skip link, landmarks, stage-aware meta
-src/pages/              index, experience, cv, contact, site-quality, projects/*, 404, robots.txt
+src/pages/              index, experience, cv, contact, projects/*, 404, robots.txt
 src/layouts/CaseStudy.astro  shared case-study layout (data in src/data/case-studies/)
-src/data/               site, routes, contact, experience, quality, pages, cv data and the build-time schema
-src/components/         Hero, HeroPreview, CapabilityIndex, ProjectPanel, Strip, ExperienceBrief, RouteLink, ...
+src/data/               site, routes, contact, experience, pages, cv data and the build-time schema
+src/components/         Hero, ProjectPanel, Strip, ExperienceBrief, RouteLink, ...
 src/styles/             fonts.css, tokens.css (light/dark palette), global.css
 static/                 assets copied to the site root (favicon, licences, cv.pdf)
 scripts/                run-stage, deploy guard, names parsing, privacy rules, live smoke, screenshots,
