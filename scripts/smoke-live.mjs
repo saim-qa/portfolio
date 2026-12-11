@@ -7,6 +7,13 @@ import { arg } from './lib.mjs';
 import { routes } from '../src/data/routes.mjs';
 import { cv } from '../src/data/cv.mjs';
 
+const HEADLINE = 'Senior QA Engineer testing AI-powered products.';
+// The text of the first <h1>, with inline tags (such as a <span> that stops a line break) removed and whitespace collapsed.
+export const firstH1Text = (html) => {
+  const m = /<h1[\s>][^]*?<\/h1>/i.exec(html);
+  return m ? m[0].replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim() : null;
+};
+
 // Pure: returns a list of problems (empty = pass). `r` holds what was fetched.
 // Optional inputs (checked only when given): `pages` = every built route except Home, `cvPdf` = the live PDF's
 // status and SHA-256, `notFound` = what an unknown address returns, `expectedCvSha` = the pinned CV hash.
@@ -19,7 +26,7 @@ export function evaluateSmoke({ stage, commit, home, robots, sitemapIndexStatus,
   else if (!commit || !(commit.startsWith(built) || built.startsWith(commit))) {
     problems.push(`live build-commit ${built.slice(0, 7)} does not match expected ${String(commit).slice(0, 7)}`);
   }
-  if (!/<h1[^>]*>Senior QA Engineer testing AI-powered products\.<\/h1>/.test(html)) problems.push('headline missing');
+  if (firstH1Text(html) !== HEADLINE) problems.push('headline missing');
   const robotsMeta = /<meta name="robots" content="[^"]*noindex/.test(html);
   const robotsTxt = robots?.status === 200 ? robots.body : null;
   if (robotsTxt === null) problems.push(`robots.txt status ${robots?.status ?? 'unreachable'}`);
