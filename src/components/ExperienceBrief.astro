@@ -1,0 +1,26 @@
+---
+import { site } from '../data/site.mjs';
+import RouteLink from './RouteLink.astro';
+import EvidenceMark from './EvidenceMark.astro';
+---
+<section class="section" id="experience-brief" aria-labelledby="exp-h">
+  <div class="wrap">
+    <div class="section__head"><h2 id="exp-h">Experience in brief</h2></div>
+    <ul class="roles">
+      {site.roles.map((r) => (
+        <li class="role">
+          <p class="role__dates">{r.dates}</p>
+          <div>
+            <p class="role__org">{r.org}, {r.place}</p>
+            <p class="role__title">{r.title}</p>
+          </div>
+          <div>
+            <p class="role__summary">{r.summary}</p>
+            <p class="basis"><EvidenceMark kind={r.class} /><span class="basis__src">Source: {r.source}</span></p>
+          </div>
+        </li>
+      ))}
+    </ul>
+    <p class="more"><RouteLink id="experience">Full experience →</RouteLink></p>
+  </div>
+</section>

@@ -1,0 +1,55 @@
+:root {
+  color-scheme: light dark;
+
+  /* Evidence-sheet palette (blueprint §10). Light. */
+  --paper: #f6f7f5;
+  --ink: #14181b;
+  --muted: #4f5a62;
+  --rule: #d5dad7;
+  --accent: #0f6b63;      /* verification: links, results */
+  --amber: #8a5200;       /* limitation only (the ▲ blocks) */
+  --tint: color-mix(in srgb, var(--accent) 11%, var(--paper));
+  --edge: color-mix(in srgb, var(--ink) 30%, var(--paper));   /* panel and card edges */
+  --plate: color-mix(in srgb, var(--ink) 4%, var(--paper));
+  --focus: var(--accent);
+
+  --font-serif: 'Newsreader', 'Iowan Old Style', Georgia, serif;
+  --font-sans: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+
+  /* 8px spacing scale */
+  --s-1: 0.5rem;
+  --s-2: 1rem;
+  --s-3: 1.5rem;
+  --s-4: 2rem;
+  --s-5: 3rem;
+  --s-6: 4rem;
+  --s-7: 6rem;
+  --s-8: 8rem;
+
+  /* Fluid type */
+  --t-label: clamp(0.75rem, 0.73rem + 0.1vw, 0.8125rem);   /* 12-13px mono labels */
+  --t-small: 0.875rem;
+  --t-body: 1rem;
+  --t-lede: clamp(1.125rem, 1.02rem + 0.5vw, 1.3125rem);
+  --t-h3: clamp(1.25rem, 1.1rem + 0.7vw, 1.625rem);
+  --t-h2: clamp(1.75rem, 1.45rem + 1.4vw, 2.25rem);       /* 28-36px */
+  --t-h1: clamp(2.5rem, 1.1rem + 5.6vw, 4.75rem);         /* 40-76px */
+  --t-big: clamp(3.25rem, 2.2rem + 5vw, 5.5rem);
+
+  --measure: 66ch;
+  --wrap: 75rem;           /* 1200px */
+  --tap: 2.75rem;          /* 44px */
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #0e1214;
+    --ink: #e8ecea;
+    --muted: #9faab0;
+    --rule: #262e32;
+    --accent: #5cc7b8;
+    --amber: #e0a94f;
+    --tint: color-mix(in srgb, var(--accent) 6%, var(--paper));
+  }
+}

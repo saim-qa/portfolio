@@ -1,0 +1,9 @@
+---
+import EvidenceMark from './EvidenceMark.astro';
+import type { Kind } from './EvidenceMark.astro';
+// `compact` omits the basis sentence. It is used only where the same basis is stated once for the whole page (the mark legend
+// or a section introduction), so the sentence is not repeated on every line.
+interface Props { kind: Kind; source: string; basis: string; showMark?: boolean; compact?: boolean }
+const { kind, source, basis, showMark = true, compact = false } = Astro.props;
+---
+<p class="basis">{showMark && <EvidenceMark kind={kind} />}<span class="basis__src">Source: {source}</span>{!compact && <>{' '}<span class="basis__why">Basis: {basis}</span></>}</p>

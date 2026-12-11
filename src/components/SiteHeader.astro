@@ -1,0 +1,31 @@
+---
+import { site } from '../data/site.mjs';
+const items = site.routes.filter((r) => r.id !== 'site-quality');
+const here = Astro.url.pathname.replace(/\/?$/, '/');
+---
+<header class="masthead">
+  <div class="wrap masthead__row">
+    <a class="wordmark" href="/">{site.profile.name}</a>
+    <nav class="nav nav--wide" aria-label="Primary">
+      <ul>
+        {items.map((r) => (
+          <li>
+            {r.built ? <a href={r.href} aria-current={here === r.href ? 'page' : undefined}>{r.label}</a> : <span class="pending">{r.label}<span class="sr-only"> (not yet available)</span></span>}
+          </li>
+        ))}
+      </ul>
+    </nav>
+    <nav class="nav nav--narrow" aria-label="Primary">
+      <details class="menu">
+        <summary>Menu</summary>
+        <ul>
+          {items.map((r) => (
+            <li>
+              {r.built ? <a href={r.href} aria-current={here === r.href ? 'page' : undefined}>{r.label}</a> : <span class="pending">{r.label}<span class="sr-only"> (not yet available)</span></span>}
+            </li>
+          ))}
+        </ul>
+      </details>
+    </nav>
+  </div>
+</header>

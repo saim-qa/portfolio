@@ -1,0 +1,38 @@
+---
+import '../styles/fonts.css';
+import '../styles/tokens.css';
+import '../styles/global.css';
+import SiteHeader from '../components/SiteHeader.astro';
+import SiteFooter from '../components/SiteFooter.astro';
+
+// `noindex` and `canonical` exist for the 404 page: it is never indexed and has no canonical address.
+// `contactBand` lets the Contact and 404 pages skip the dark contact section (the footer bar stays).
+interface Props { title: string; description: string; noindex?: boolean; canonical?: boolean; contactBand?: boolean }
+const { title, description, noindex = false, canonical = true, contactBand = true } = Astro.props;
+const stage = process.env.SITE_STAGE;
+// Set by CI so the live smoke test can tell this deployment from a stale one. Absent locally.
+const buildCommit = process.env.BUILD_COMMIT;
+if (buildCommit !== undefined && !/^[0-9a-f]{7,40}$/.test(buildCommit)) {
+  throw new Error('BUILD_COMMIT must be a 7-40 character lowercase hex commit id');
+}
+const canonicalHref = new URL(Astro.url.pathname, Astro.site).href;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    {canonical && <link rel="canonical" href={canonicalHref} />}
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    {(stage === 'staging' || noindex) && <meta name="robots" content="noindex" />}
+    {buildCommit && <meta name="build-commit" content={buildCommit} />}
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <SiteHeader />
+    <main id="main"><slot /></main>
+    <SiteFooter band={contactBand} />
+  </body>
+</html>

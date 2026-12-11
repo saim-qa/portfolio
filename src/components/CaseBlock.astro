@@ -1,0 +1,144 @@
+---
+// One content block of a case-study section. The data layer decides which blocks exist; this only draws them.
+import BasisLine from './BasisLine.astro';
+import EvidenceMark from './EvidenceMark.astro';
+import Pipeline from './Pipeline.astro';
+import Strip from './Strip.astro';
+import { isStandardBasis } from '../data/case-studies/common.mjs';
+interface Props { block: any; project: any }
+const { block: b, project } = Astro.props;
+const facts = b.type === 'project-facts' ? b.ids.map((id: string) => project.facts.find((f: any) => f.id === id)) : [];
+const strip = b.type === 'strip' ? project.strips.find((s: any) => s.id === b.ref) : null;
+const runCell = (r: any) => (r.result === 'success' ? 'succeeded' : 'failed');
+---
+{b.type === 'claims' && (
+  <div class="cs-claims">
+    <ul>
+      {b.items.map((it: any) => (
+        <li class="cs-claim">
+          {it.heading && <p class="cs-claim__h">{it.heading}</p>}
+          <p class="cs-claim__t">{it.text}</p>
+          {it.evidence && <BasisLine kind={it.evidence.class} source={it.evidence.source} basis={it.evidence.basis} compact={isStandardBasis(it.evidence)} />}
+        </li>
+      ))}
+    </ul>
+    {b.shared && <BasisLine kind={b.shared.class} source={b.shared.source} basis={b.shared.basis} compact={isStandardBasis(b.shared)} />}
+  </div>
+)}
+
+{b.type === 'project-facts' && (
+  <ul class="results cs-results">
+    {facts.map((f: any) => (
+      <li class="result">
+        <p class="result__num">{f.value}</p>
+        <p class="result__label">{f.label.split(/(pm\.test)/).map((s: string) => (s === 'pm.test' ? <code>{s}</code> : s))}</p>
+        <BasisLine kind={f.class} source={f.source} basis={f.basis} compact={isStandardBasis(f)} />
+      </li>
+    ))}
+  </ul>
+)}
+
+{b.type === 'figures' && (
+  <div class="cs-figures">
+    <ul class="results cs-results">
+      {b.items.map((f: any) => (
+        <li class="result">
+          <p class="result__num">{f.value}</p>
+          <p class="result__label">{f.label}</p>
+          {f.evidence && <BasisLine kind={f.evidence.class} source={f.evidence.source} basis={f.evidence.basis} compact={isStandardBasis(f.evidence)} />}
+        </li>
+      ))}
+    </ul>
+    {b.shared && <BasisLine kind={b.shared.class} source={b.shared.source} basis={b.shared.basis} compact={isStandardBasis(b.shared)} />}
+  </div>
+)}
+
+{b.type === 'strip' && strip && <div class="strips cs-strip"><Strip {...strip} /></div>}
+
+{b.type === 'limit' && (
+  <div class="limit" role="group" aria-label="Limitation">
+    <p class="limit__head"><EvidenceMark kind="limit" /></p>
+    <p class="limit__text">{b.text}</p>
+    <BasisLine kind="limit" source={b.source} basis={b.basis} showMark={false} compact={isStandardBasis({ class: 'limit', basis: b.basis })} />
+  </div>
+)}
+
+{b.type === 'pipeline' && <Pipeline title={b.title} steps={b.steps} evidence={b.evidence} />}
+
+{b.type === 'coverage' && (
+  <figure class="cover">
+    <figcaption class="cover__title">{b.title}</figcaption>
+    <div class="cover__cols">
+      <div class="cover__col cover__col--yes">
+        <p class="cover__h">{b.covered.heading}</p>
+        <ul class="bullets">{b.covered.items.map((i: string) => <li>{i}</li>)}</ul>
+      </div>
+      <div class="cover__col cover__col--no">
+        <p class="cover__h"><span class="cover__glyph" aria-hidden="true">▲</span> {b.notCovered.heading}</p>
+        <ul class="bullets">{b.notCovered.items.map((i: string) => <li>{i}</li>)}</ul>
+      </div>
+    </div>
+    <BasisLine kind={b.evidence.class} source={b.evidence.source} basis={b.evidence.basis} compact={isStandardBasis(b.evidence)} />
+  </figure>
+)}
+
+{b.type === 'groups' && (
+  <div class="cs-groups">
+    <h3 class="cs-block-title">{b.title}</h3>
+    <ol>
+      {b.items.map((g: any) => (
+        <li class="cs-group">
+          <p class="cs-group__name">{g.name}</p>
+          <p class="cs-group__n label">{g.requests.length} {g.requests.length === 1 ? 'request' : 'requests'} · {g.pmTests} <code>pm.test</code> blocks</p>
+          <ul class="cs-group__reqs">{g.requests.map((r: string) => <li>{r}</li>)}</ul>
+        </li>
+      ))}
+    </ol>
+    <BasisLine kind={b.evidence.class} source={b.evidence.source} basis={b.evidence.basis} compact={isStandardBasis(b.evidence)} />
+  </div>
+)}
+
+{b.type === 'ledger' && (
+  <figure class="ledger">
+    <table>
+      <caption>{b.title}</caption>
+      <thead><tr><th scope="col">Account</th><th scope="col">Entry</th><th scope="col" class="ledger__amt">Amount in paisa</th></tr></thead>
+      <tbody>
+        {b.rows.map((r: any) => (
+          <tr><th scope="row">{r.account}</th><td class="ledger__entry">{r.entry}</td><td class="ledger__amt">{r.paisa}</td></tr>
+        ))}
+      </tbody>
+    </table>
+    <figcaption class="ledger__cap">{b.caption}</figcaption>
+    <BasisLine kind={b.evidence.class} source={b.evidence.source} basis={b.evidence.basis} compact={isStandardBasis(b.evidence)} />
+  </figure>
+)}
+
+{b.type === 'runs' && (
+  <div class="runs">
+    <h3 class="cs-block-title">{b.title}</h3>
+    <ol class="runs__strip" aria-label={b.summary}>
+      {b.runs.map((r: any) => (
+        <li class={`run run--${r.result}`}>
+          <span class="run__n">#{r.n}</span>
+          <span class="run__mark" aria-hidden="true">{r.result === 'success' ? '✓' : '×'}</span>
+          <span class="sr-only">Run {r.n}, commit {r.commit}, {runCell(r)}</span>
+        </li>
+      ))}
+    </ol>
+    <p class="runs__summary">{b.summary} <span class="runs__checked">Read on {b.checked}.</span></p>
+    <BasisLine kind={b.evidence.class} source={b.evidence.source} basis={b.evidence.basis} compact={isStandardBasis(b.evidence)} />
+    <p class="more"><a class="cs-ext" href={b.evidence.permalink} rel="noopener">All workflow runs on GitHub</a></p>
+    <ul class="runs__featured">
+      {b.featured.map((f: any) => (
+        <li class={`frun frun--${f.result}`}>
+          <p class="frun__h">{f.heading}</p>
+          <p class="frun__meta label">Commit {f.commit} · {f.date} · {f.result === 'success' ? 'succeeded' : 'failed (deliberately)'}</p>
+          <p class="frun__t">{f.text}</p>
+          <BasisLine kind={f.evidence.class} source={f.evidence.source} basis={f.evidence.basis} compact={isStandardBasis(f.evidence)} />
+          <p class="more"><a class="cs-ext" href={f.evidence.permalink} rel="noopener">Open run #{f.n} on GitHub</a></p>
+        </li>
+      ))}
+    </ul>
+  </div>
+)}

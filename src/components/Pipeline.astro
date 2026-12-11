@@ -1,0 +1,29 @@
+---
+// The request path as a numbered rail. Real text throughout (no image), so it reads the same without CSS.
+import BasisLine from './BasisLine.astro';
+import { isStandardBasis } from '../data/case-studies/common.mjs';
+import EvidenceMark from './EvidenceMark.astro';
+interface Step { n: string; name: string; detail: string; codes: string; tests: string; boundary?: string }
+interface Props { title: string; steps: Step[]; evidence: { class: any; source: string; basis: string } }
+const { title, steps, evidence } = Astro.props;
+---
+<figure class="pipe">
+  <figcaption class="pipe__title">{title}</figcaption>
+  <ol class="pipe__steps">
+    {steps.map((s) => (
+      <li class:list={['pipe__step', s.boundary && 'pipe__step--boundary']}>
+        <span class="pipe__n" aria-hidden="true">{s.n}</span>
+        <div class="pipe__main">
+          <p class="pipe__name"><span class="sr-only">Step {s.n}: </span>{s.name}</p>
+          <p class="pipe__detail">{s.detail}</p>
+          {s.boundary && <p class="pipe__boundary"><EvidenceMark kind="limit" /> {s.boundary}</p>}
+        </div>
+        <div class="pipe__side">
+          {s.codes && <p class="pipe__codes"><span class="label">Fails with</span> {s.codes}</p>}
+          <p class="pipe__tests"><span class="label">Tested in</span> {s.tests}</p>
+        </div>
+      </li>
+    ))}
+  </ol>
+  <BasisLine kind={evidence.class} source={evidence.source} basis={evidence.basis} compact={isStandardBasis(evidence)} />
+</figure>

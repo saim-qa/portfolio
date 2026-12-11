@@ -1,0 +1,14 @@
+---
+// A destination from the route registry. If the page is built it is a real link; otherwise it is
+// non-interactive text. Flip `built` in src/data/routes.mjs when the page exists.
+import { site } from '../data/site.mjs';
+interface Props { id: string; class?: string }
+const { id, class: cls } = Astro.props;
+const route = site.routes.find((r) => r.id === id);
+if (!route) throw new Error(`RouteLink: unknown route id "${id}"`);
+---
+{route.built ? (
+  <a class={cls} href={route.href}><slot /></a>
+) : (
+  <span class:list={['pending', cls]}><slot /><span class="sr-only"> (not yet available)</span><span class="pending__tag" aria-hidden="true">soon</span></span>
+)}

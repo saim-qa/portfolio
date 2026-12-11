@@ -1,0 +1,31 @@
+---
+import { site } from '../data/site.mjs';
+import EvidenceMark from './EvidenceMark.astro';
+import BasisLine from './BasisLine.astro';
+---
+<section class="section" id="what-i-test" aria-labelledby="test-h">
+  <div class="wrap">
+    <div class="section__head">
+      <h2 id="test-h">What I test</h2>
+      <ul class="key" aria-label="Evidence key">
+        {site.key.map((k) => <li><EvidenceMark kind={k.class} /><span>{k.meaning}</span></li>)}
+      </ul>
+    </div>
+    <ol class="index">
+      {site.capabilities.map((c) => (
+        <li>
+          <span class="index__n" aria-hidden="true">{String(c.n).padStart(2, '0')}</span>
+          <h3>{c.heading}</h3>
+          <ul class="pointers">
+            {c.pointers.map((p) => (
+              <li class={`pointer pointer--${p.class === 'cv' ? 'cv' : 'project'}`}>
+                <p class="pointer__text"><span class="pointer__scope">{p.scope}:</span> {p.text}</p>
+                <BasisLine kind={p.class} source={p.source} basis={p.basis} />
+              </li>
+            ))}
+          </ul>
+        </li>
+      ))}
+    </ol>
+  </div>
+</section>

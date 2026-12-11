@@ -1,0 +1,44 @@
+---
+import { site } from '../data/site.mjs';
+import RouteLink from './RouteLink.astro';
+import BasisLine from './BasisLine.astro';
+import EvidenceMark from './EvidenceMark.astro';
+import Strip from './Strip.astro';
+interface Props { id: 'rag-qa-lab' | 'fintech-ledger' }
+const p = site.projects.find((x) => x.id === Astro.props.id)!;
+const flagship = p.tier === 'flagship';
+// Render `pm.test` as code inside labels.
+const parts = (s: string) => s.split(/(pm\.test)/);
+---
+<article class={`project project--${p.tier}`} id={`${p.tier}-project`} aria-labelledby={`${p.id}-h`}>
+  <header>
+    <p class="label project__kicker">{flagship ? 'Flagship · ' : 'Supporting · '}{p.kicker}</p>
+    <h3 class="project__title" id={`${p.id}-h`}>{p.title}</h3>
+    <p class="project__desc">{p.description}</p>
+  </header>
+
+  <ul class="results">
+    {p.facts.map((f) => (
+      <li class="result">
+        <p class="result__num">{f.value}</p>
+        <p class="result__label">{parts(f.label).map((s) => (s === 'pm.test' ? <code>{s}</code> : s))}</p>
+        <BasisLine kind={f.class} source={f.source} basis={f.basis} />
+      </li>
+    ))}
+  </ul>
+
+  {p.strips.length > 0 && (
+    <div class="strips">
+      {p.strips.map((s) => <Strip {...s} />)}
+    </div>
+  )}
+
+  <div class="limit" role="group" aria-label="Limitation">
+    <p class="limit__head"><EvidenceMark kind="limit" /></p>
+    <p class="limit__text">{p.limit.text}</p>
+    <BasisLine kind="limit" source={p.limit.source} basis={p.limit.basis} showMark={false} />
+  </div>
+
+  <p class="asof">As of commit {p.asOf.commit}, {p.asOf.date}.</p>
+  <p class="project__more"><RouteLink id={p.routeId}>{flagship ? 'Read the case study →' : 'Read the FinTech Ledger case study →'}</RouteLink></p>
+</article>

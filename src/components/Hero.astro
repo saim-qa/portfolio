@@ -1,0 +1,26 @@
+---
+import { site } from '../data/site.mjs';
+import RouteLink from './RouteLink.astro';
+import EvidenceMark from './EvidenceMark.astro';
+import HeroPreview from './HeroPreview.astro';
+const { profile } = site;
+---
+<section class="hero" aria-labelledby="h1">
+  <div class="wrap hero__grid">
+    <div class="hero__text">
+      <p class="label hero__label">{profile.label}</p>
+      <h1 id="h1">{profile.headline.split(/(AI-powered)/).map((s) => (s === 'AI-powered' ? <span class="nowrap">{s}</span> : s))}</h1>
+      <p class="lede">{profile.intro}</p>
+      <p class="hero__links">
+        <RouteLink id="rag-qa-lab">Read the RAG QA Lab case study →</RouteLink>
+        <RouteLink id="experience">Experience</RouteLink>
+      </p>
+    </div>
+    <div class="hero__fig"><HeroPreview /></div>
+  </div>
+</section>
+<div class="employer">
+  <div class="wrap">
+    <p>{profile.strip}<EvidenceMark kind="cv" /></p>
+  </div>
+</div>

@@ -1,0 +1,93 @@
+---
+import Base from '../layouts/Base.astro';
+import BasisLine from '../components/BasisLine.astro';
+import RouteLink from '../components/RouteLink.astro';
+import { site } from '../data/site.mjs';
+const { experience: ex, pages, roles } = site;
+const meta = pages.experience;
+const roleName = (id: string) => ({ teamsolve: 'TeamSolve', pdma: 'PDMA', alliance: 'Alliance Tech' } as Record<string, string>)[id] ?? roles.find((r) => r.id === id)?.org ?? id;
+---
+<Base title={`${meta.title} | ${site.profile.name}`} description={meta.description}>
+  <header class="page__head">
+    <div class="wrap">
+      <p class="label">{site.profile.name}</p>
+      <h1>{meta.h1}</h1>
+      <p class="lede">{ex.intro}</p>
+    </div>
+  </header>
+
+  <section class="section" id="figures" aria-labelledby="fig-h">
+    <div class="wrap">
+      <div class="section__head">
+        <h2 id="fig-h">Figures stated on my CV</h2>
+        <p class="section__note">Five self-reported figures. None is independently shown here.</p>
+      </div>
+      <ul class="figs">
+        {ex.figures.map((f) => (
+          <li class="fig">
+            <p class="fig__num">{f.value}</p>
+            <p class="fig__label">{f.label}</p>
+            <BasisLine kind={f.class} source={f.source} basis={f.basis} />
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+
+  {roles.map((r) => {
+    const detail = ex.details.find((d) => d.roleId === r.id)!;
+    return (
+      <section class="section role-sec" id={r.id} aria-labelledby={`${r.id}-h`}>
+        <div class="wrap">
+          <div class="role-sec__head">
+            <h2 id={`${r.id}-h`}>{r.org}</h2>
+            <p class="role-sec__meta"><span>{r.title}</span><span>{r.place}</span><span class="role-sec__dates">{r.dates}</span></p>
+            <BasisLine kind={detail.class} source={detail.source} basis={detail.basis} />
+          </div>
+          <div class="groups">
+            {detail.groups.map((g) => (
+              <div class="group">
+                <h3>{g.heading}</h3>
+                <ul class="bullets">{g.items.map((i) => <li>{i}</li>)}</ul>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+    );
+  })}
+
+  <section class="section" id="skills" aria-labelledby="skills-h">
+    <div class="wrap">
+      <div class="section__head"><h2 id="skills-h">Skills and where they were used</h2></div>
+      <ul class="skills">
+        {ex.skills.rows.map((s) => (
+          <li><span class="skills__name">{s.skill}</span><span class="skills__roles"><span class="sr-only">Used at: </span>{s.roleIds.map(roleName).join(' · ')}</span></li>
+        ))}
+      </ul>
+      <p class="also"><span>{ex.skills.alsoNote}</span> {ex.skills.alsoListed.join(', ')}.</p>
+      <BasisLine kind={ex.skills.class} source={ex.skills.source} basis={ex.skills.basis} />
+    </div>
+  </section>
+
+  <section class="section" id="training" aria-labelledby="train-h">
+    <div class="wrap">
+      <div class="section__head"><h2 id="train-h">Training</h2></div>
+      <ul class="plain">
+        {ex.training.courses.map((c) => <li><span class="plain__title">{c.title}</span>{c.issuer && <span class="plain__sub">{c.issuer}</span>}</li>)}
+      </ul>
+      <BasisLine kind={ex.training.class} source={ex.training.source} basis={ex.training.basis} />
+    </div>
+  </section>
+
+  <section class="section" id="education" aria-labelledby="edu-h">
+    <div class="wrap">
+      <div class="section__head"><h2 id="edu-h">Education</h2></div>
+      <ul class="plain">
+        {ex.education.entries.map((e) => <li><span class="plain__title">{e.degree}</span><span class="plain__sub">{e.institution}, {e.years}</span></li>)}
+      </ul>
+      <BasisLine kind={ex.education.class} source={ex.education.source} basis={ex.education.basis} />
+      <p class="more"><RouteLink id="cv">Read or download the CV →</RouteLink></p>
+    </div>
+  </section>
+</Base>

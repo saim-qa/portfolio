@@ -1,0 +1,171 @@
+name: Site
+
+# CI for every change, plus GitHub Pages deployment that is decided ONLY by scripts/plan-deploy.mjs
+# (deny by default):
+#   pull_request                          -> CI only
+#   push to astro-rebuild                 -> CI only
+#   push of tag staging-<n>               -> staging deploy, only if the tagged commit is reachable
+#                                            from astro-rebuild AND PRODUCTION_DEPLOY_ENABLED is unset,
+#                                            empty or exactly "false"
+#   push to main                          -> production deploy (reserved for after cutover; needs the
+#                                            repository variable PRODUCTION_DEPLOY_ENABLED to be exactly
+#                                            "true"; any other value denies both staging and production)
+# The ancestry check is an accident-prevention safeguard, not an access-control boundary: a tag run
+# uses this file from the tagged commit. At cutover also remove `staging-*` from the github-pages
+# environment's allowed tags (see README).
+# There is deliberately NO workflow_dispatch: GitHub only offers manual dispatch for workflow files on
+# the default branch, and this file lives on astro-rebuild until cutover.
+on:
+  push:
+    branches: [astro-rebuild, main]
+    tags: ['staging-*']
+  pull_request:
+
+# Least privilege by default; only the deploy job is granted more.
+permissions:
+  contents: read
+
+# CI runs are per-ref and never cancel each other. (The deploy job has its own group below.)
+concurrency:
+  group: site-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: Plan (deploy guard)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      mode: ${{ steps.plan.outputs.mode }}
+      deploy: ${{ steps.plan.outputs.deploy }}
+      commit: ${{ steps.ancestry.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # full history, so ancestry can be computed
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Resolve commit and ancestry from astro-rebuild
+        id: ancestry
+        run: |
+          set -euo pipefail
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          reachable=false
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            if [[ "$(git rev-parse --is-shallow-repository)" != "false" ]]; then
+              echo "::error::repository is shallow; cannot verify ancestry"; exit 1
+            fi
+            # Explicitly fetch the branch so the remote-tracking ref exists and is current.
+            git fetch --no-tags origin '+refs/heads/astro-rebuild:refs/remotes/origin/astro-rebuild'
+            tagged="$(git rev-parse --verify "${GITHUB_REF}^{commit}")"
+            git cat-file -e "origin/astro-rebuild^{commit}"
+            rc=0
+            git merge-base --is-ancestor "$tagged" origin/astro-rebuild || rc=$?
+            case "$rc" in
+              0) reachable=true ;;
+              1) reachable=false ;;
+              *) echo "::error::ancestry check failed (exit $rc)"; exit 1 ;;
+            esac
+            echo "tagged commit $tagged; reachable from astro-rebuild: $reachable"
+          fi
+          echo "REACHABLE_FROM_ASTRO_REBUILD=$reachable" >> "$GITHUB_ENV"
+      - name: Decide
+        id: plan
+        env:
+          PRODUCTION_DEPLOY_ENABLED: ${{ vars.PRODUCTION_DEPLOY_ENABLED }}
+        run: node scripts/plan-deploy.mjs
+
+  verify:
+    name: Verify (build, checks, tests)
+    needs: plan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Unit tests (deploy guard, names parsing, workflow, smoke)
+        run: npm run test:guard
+      - name: Build both stages
+        env:
+          BUILD_COMMIT: ${{ needs.plan.outputs.commit }}
+        run: |
+          node scripts/run-stage.mjs staging npx astro build
+          node scripts/run-stage.mjs production npx astro build
+      - name: Build must fail without SITE_STAGE
+        run: "! npx astro build"
+      - name: Static checks
+        env:
+          CONFIDENTIAL_NAMES: ${{ secrets.CONFIDENTIAL_NAMES }}
+        run: |
+          for s in staging production; do
+            node scripts/check-seo.mjs --stage $s --dir build/$s
+            node scripts/check-links.mjs --dir build/$s
+            node scripts/check-budgets.mjs --dir build/$s
+            node scripts/check-privacy.mjs --dir build/$s
+          done
+      - name: Browser tests
+        run: npx playwright install --with-deps chromium && npx playwright test
+      # The exact bytes that were just checked are what get published.
+      - name: Upload Pages artifact
+        if: needs.plan.outputs.deploy == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/${{ needs.plan.outputs.mode }}
+
+  deploy:
+    name: Deploy (${{ needs.plan.outputs.mode }})
+    needs: [plan, verify]
+    # The guard must have said yes (it is authoritative and compares the variable exactly), and the
+    # variable is re-checked here as a second layer: staging only while production is not enabled,
+    # production only when it is. NOTE: GitHub expression string comparison is case-insensitive, so
+    # this layer is looser than plan-deploy.mjs; both must pass.
+    if: >-
+      needs.plan.outputs.deploy == 'true' &&
+      ((needs.plan.outputs.mode == 'staging' &&
+        (!vars.PRODUCTION_DEPLOY_ENABLED || vars.PRODUCTION_DEPLOY_ENABLED == 'false')) ||
+       (needs.plan.outputs.mode == 'production' && vars.PRODUCTION_DEPLOY_ENABLED == 'true'))
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    # One deploy at a time, shared by every ref; a queued deploy is never cancelled by a newer one.
+    concurrency:
+      group: pages-deploy
+      cancel-in-progress: false
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
+  smoke:
+    name: Live smoke (${{ needs.plan.outputs.mode }})
+    needs: [plan, deploy]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Polls for up to ~10 minutes: the CDN can serve the previous version for a while.
+      # Inputs go through environment variables, never interpolated into the shell command.
+      - name: Check the live site
+        env:
+          SMOKE_URL: ${{ needs.deploy.outputs.page_url }}
+          SMOKE_STAGE: ${{ needs.plan.outputs.mode }}
+          SMOKE_COMMIT: ${{ needs.plan.outputs.commit }}
+        run: node scripts/smoke-live.mjs --url "$SMOKE_URL" --stage "$SMOKE_STAGE" --commit "$SMOKE_COMMIT" --timeout 600

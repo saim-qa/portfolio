@@ -1,0 +1,42 @@
+---
+// Compact RAG QA Lab evidence preview for the hero. Every number, label, source and class is read from
+// the RAG project's own facts and its 56-question strip, so it cannot drift from the panel below.
+// It shows dataset counts only; the framing text says so. It is not the architecture figure.
+import { site } from '../data/site.mjs';
+import EvidenceMark from './EvidenceMark.astro';
+const rag = site.projects.find((p) => p.id === 'rag-qa-lab')!;
+const { preview } = site;
+const strip = rag.strips.find((s) => s.id === 'dataset-composition')!;
+// Collapse the six categories into the three groups the strip's fill styles distinguish.
+const groups = [
+  { group: 'answerable', label: 'Answerable' },
+  { group: 'injection', label: 'Prompt injection' },
+  { group: 'probe', label: 'Probes' },
+].map((g) => ({ ...g, count: strip.parts.filter((p) => p.group === g.group).reduce((n, p) => n + p.count, 0) }));
+const sources = [...new Set(rag.facts.map((f) => f.source))];
+---
+<aside class="pv" aria-labelledby="pv-h">
+  <p class="pv__head label" id="pv-h">{preview.label}</p>
+  <ul class="pv__rows">
+    {rag.facts.map((f) => (
+      <li class="pv__row">
+        <span class="pv__num">{f.value}</span>
+        <span class="pv__label">{f.label}</span>
+        <EvidenceMark kind={f.class} />
+      </li>
+    ))}
+  </ul>
+  <div class="pv__bar" aria-hidden="true">
+    {groups.map((g) => (
+      <div class="strip__group" style={`--n:${g.count}`}>
+        {Array.from({ length: g.count }, () => <span class={`cell cell--${g.group}`}></span>)}
+      </div>
+    ))}
+  </div>
+  <ul class="pv__legend" aria-hidden="true">
+    {groups.map((g) => <li><span class={`swatch cell cell--${g.group}`}></span>{g.label} {g.count}</li>)}
+  </ul>
+  <p class="pv__notice">{preview.notice}</p>
+  <p class="basis pv__basis"><span class="basis__src">Source: {sources.join('; ')}</span>{' '}<span class="basis__why">Basis: {preview.basis}</span></p>
+  <p class="pv__more"><a href="#flagship-project">{preview.linkText}</a></p>
+</aside>

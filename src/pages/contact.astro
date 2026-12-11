@@ -1,0 +1,25 @@
+---
+import Base from '../layouts/Base.astro';
+import { site } from '../data/site.mjs';
+const { contact, pages } = site;
+const meta = pages.contact;
+---
+<Base title={`${meta.title} | ${site.profile.name}`} description={meta.description} contactBand={false}>
+  <header class="page__head">
+    <div class="wrap">
+      <p class="label">{site.profile.name} · {site.profile.location}</p>
+      <h1>{meta.h1}</h1>
+    </div>
+  </header>
+  <section class="section" aria-labelledby="ways-h">
+    <div class="wrap">
+      <h2 id="ways-h" class="sr-only">Ways to reach me</h2>
+      <ul class="clist">
+        <li><span class="label">Email</span><a href={`mailto:${contact.email}`}>{contact.email}</a></li>
+        <li><span class="label">Phone</span><a href={`tel:${contact.phoneHref}`}>{contact.phoneDisplay}</a></li>
+        <li><span class="label">LinkedIn</span><a href={contact.linkedin} rel="noopener">{contact.linkedin.replace('https://www.', '')}</a></li>
+        <li><span class="label">GitHub</span><a href={contact.github} rel="noopener">{contact.github.replace('https://', '')}</a></li>
+      </ul>
+    </div>
+  </section>
+</Base>

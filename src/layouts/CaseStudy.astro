@@ -1,0 +1,114 @@
+---
+// Shared layout for the two case-study pages. The data layer (src/data/case-studies/*.mjs) decides every word;
+// this file decides order and presentation only: reading guide, numbered sections, limitations, claims not made.
+import Base from './Base.astro';
+import BasisLine from '../components/BasisLine.astro';
+import CaseBlock from '../components/CaseBlock.astro';
+import EvidenceMark from '../components/EvidenceMark.astro';
+import RouteLink from '../components/RouteLink.astro';
+import { site } from '../data/site.mjs';
+import { STANDARD_BASES, isStandardBasis } from '../data/case-studies/common.mjs';
+import { collectClasses } from '../data/schema.mjs';
+interface Props { study: any }
+const { study } = Astro.props;
+const common = site.caseStudies.common;
+const project = site.projects.find((p) => p.id === study.id)!;
+const used = new Set([...collectClasses(study), ...collectClasses(project), 'limit']);
+const marks = common.marks.filter((m) => used.has(m.class));
+const stdBases = STANDARD_BASES.filter((s) => used.has(s.class));
+const nn = (i: number) => String(i + 1).padStart(2, '0');
+const toc = [
+  ...study.sections.map((s: any) => ({ id: s.id, label: s.heading })),
+  { id: 'limitations', label: study.limitations.heading },
+  { id: 'not-claimed', label: study.notClaimed.heading },
+];
+---
+<Base title={`${study.title} | ${site.profile.name}`} description={study.description}>
+  <header class="page__head cs-head">
+    <div class="wrap">
+      <p class="label">{study.kicker}</p>
+      <h1>{study.h1}</h1>
+      <p class="lede">{study.lede}</p>
+      <p class="cs-asof">As of commit {study.asOf.commit}, {study.asOf.date}.{study.repo && <> <a class="cs-ext" href={study.repo.url} rel="noopener">{study.repo.label}</a></>}</p>
+      <p class="cs-scope">{study.scope}</p>
+      <nav class="cs-toc" aria-label="On this page">
+        <p class="label">On this page</p>
+        <ol>{toc.map((t) => <li><a href={`#${t.id}`}>{t.label}</a></li>)}</ol>
+      </nav>
+    </div>
+  </header>
+
+  <section class="section cs-read" id="evidence-kinds" aria-labelledby="kinds-h">
+    <div class="wrap">
+      <div class="section__head">
+        <h2 id="kinds-h">{common.tiers.heading}</h2>
+        <p class="section__note">{common.tiers.intro}</p>
+      </div>
+      <ol class="cs-tiers">
+        {common.tiers.items.map((t, i) => (
+          <li class="cs-tier">
+            <p class="cs-tier__n label">{i + 1}</p>
+            <p class="cs-tier__h">{t.label}</p>
+            <p class="cs-tier__t">{t.text}</p>
+          </li>
+        ))}
+      </ol>
+      <ul class="cs-marks" aria-label="Marks used on this page">
+        {marks.map((m) => <li><EvidenceMark kind={m.class} /> <span>{m.meaning}</span></li>)}
+      </ul>
+      <ul class="cs-stdbasis" aria-label="Basis stated once for lines that show a source only">
+        <li class="label">Lines that show a source only carry this basis:</li>
+        {stdBases.map((s) => <li><strong>{s.label}.</strong> {s.basis}</li>)}
+      </ul>
+    </div>
+  </section>
+
+  {study.sections.map((s: any, i: number) => (
+    <section class="section cs-sec" id={s.id} aria-labelledby={`${s.id}-h`}>
+      <div class="wrap cs-sec__grid">
+        <div class="cs-sec__side">
+          <p class="cs-sec__n label" aria-hidden="true">{nn(i)}</p>
+          <h2 id={`${s.id}-h`}>{s.heading}</h2>
+        </div>
+        <div class="cs-sec__body">
+          {s.lead.map((p: string) => <p class="cs-lead">{p}</p>)}
+          {s.blocks.map((b: any) => <CaseBlock block={b} project={project} />)}
+        </div>
+      </div>
+    </section>
+  ))}
+
+  <section class="section cs-sec cs-sec--limits" id="limitations" aria-labelledby="limitations-h">
+    <div class="wrap cs-sec__grid">
+      <div class="cs-sec__side">
+        <p class="cs-sec__n label" aria-hidden="true">{nn(study.sections.length)}</p>
+        <h2 id="limitations-h">{study.limitations.heading}</h2>
+      </div>
+      <div class="cs-sec__body">
+        <p class="cs-lead">{study.limitations.intro}</p>
+        <ul class="cs-limits">
+          {study.limitations.items.map((it: any) => (
+            <li class="cs-limit">
+              <p class="cs-limit__t"><span class="sr-only">Limitation / not measured: </span><span class="cs-limit__glyph" aria-hidden="true">▲</span> {it.text}</p>
+              <BasisLine kind="limit" source={it.source} basis={it.basis} showMark={false} compact={isStandardBasis({ class: 'limit', basis: it.basis })} />
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="section cs-sec" id="not-claimed" aria-labelledby="not-claimed-h">
+    <div class="wrap cs-sec__grid">
+      <div class="cs-sec__side">
+        <p class="cs-sec__n label" aria-hidden="true">{nn(study.sections.length + 1)}</p>
+        <h2 id="not-claimed-h">{study.notClaimed.heading}</h2>
+      </div>
+      <div class="cs-sec__body">
+        <p class="cs-lead">{study.notClaimed.intro}</p>
+        <ul class="cs-not">{study.notClaimed.items.map((t: string) => <li>{t}</li>)}</ul>
+        <p class="more cs-next"><RouteLink id="experience">Experience →</RouteLink> <span class="cs-next__sep" aria-hidden="true">·</span> <a href="/">Back to Home</a></p>
+      </div>
+    </div>
+  </section>
+</Base>

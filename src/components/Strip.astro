@@ -1,0 +1,22 @@
+---
+import BasisLine from './BasisLine.astro';
+import type { Kind } from './EvidenceMark.astro';
+interface Part { key: string; label: string; count: number; group: string }
+interface Props { id: string; title: string; summary: string; total: number; parts: Part[]; class: Kind; source: string; basis: string }
+const { id, title, summary, parts, source, basis } = Astro.props;
+const swatch = (g: string) => `cell cell--${g}`;
+---
+<figure class="strip" aria-labelledby={`${id}-cap`}>
+  <figcaption id={`${id}-cap`} class="label">{title}</figcaption>
+  <div class="strip__bar" role="img" aria-label={summary}>
+    {parts.map((p) => (
+      <div class="strip__group" style={`--n:${p.count}`}>
+        {Array.from({ length: p.count }, () => <span class={swatch(p.group)}></span>)}
+      </div>
+    ))}
+  </div>
+  <ul class="strip__legend">
+    {parts.map((p) => <li><span class={`swatch ${swatch(p.group)}`} aria-hidden="true"></span>{p.label} {p.count}</li>)}
+  </ul>
+  <BasisLine kind={Astro.props.class} source={source} basis={basis} />
+</figure>
