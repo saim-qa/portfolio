@@ -1,6 +1,7 @@
 // Site-quality page content. It describes what the repository's checks DO and DO NOT do.
-// No run results, counts or CI claims appear here: no run log has been saved and the GitHub Actions
-// workflow has never run. When that changes, add `ci` evidence with a permalink (the schema requires one).
+// No run results, counts or CI claims appear here: no run log has been saved here, and the page cites no run
+// record. The GitHub Actions workflow and the live smoke check have run against staging, but the page states only that,
+// never a result. To publish a result, add `ci` evidence with a permalink (the schema requires one).
 
 export const quality = {
   intro: 'This site is checked by scripts that live in its own repository. This page says what each one asserts and, just as important, what it cannot tell you.',
@@ -53,12 +54,12 @@ export const quality = {
     {
       id: 'smoke', name: 'Live smoke check', path: 'scripts/smoke-live.mjs',
       purpose: 'After a deployment, fetches the live site and checks that it is the expected build, that every built page responds, that the CV PDF has the pinned hash, that unknown addresses return the 404 page, and that the search-engine rules match the stage.',
-      limit: 'Not yet run: there has been no deployment.',
+      limit: 'Run against the staging deployment only. It has not been run against production, because production has not been deployed.',
     },
   ],
   status: {
     class: 'limit',
-    text: 'Implemented: every check below exists in the repository.\n\nRun locally: the schema, unit tests, SEO, link, size and privacy checks and the browser and accessibility tests have been run during development, on one Windows machine, with Microsoft Edge for the browser tests. No run log is saved, so this page publishes no pass counts or results.\n\nNever run: the live smoke check, because nothing has been deployed (only its unit tests have run), and the GitHub Actions workflow, which has been written but has never run. No result from either is claimed and the page carries no status badge.',
+    text: 'Implemented: every check below exists in the repository.\n\nRun locally: the schema, unit tests, SEO, link, size and privacy checks and the browser and accessibility tests have been run during development, on one Windows machine, with Microsoft Edge for the browser tests. No run log is saved, so this page publishes no pass counts or results.\n\nRun on GitHub: the GitHub Actions workflow has run, and the live smoke check has run against the staging deployment. This page cites no run records, so it publishes no results or counts and carries no status badge.\n\nNot yet run: the live smoke check against production. Only staging has been deployed; production has not.',
     source: '.github/workflows/site.yml and the files named below',
     basis: 'The page describes what exists in the repository. No run records are cited, so none are claimed.',
   },
@@ -70,5 +71,5 @@ export const quality = {
     'Firefox and WebKit.',
     'Print preview and social-preview checks.',
   ],
-  pathsNote: 'Repository paths are shown as text. They will become links once the repository is published at its final address.',
+  pathsNote: 'Repository paths are shown as text and are not linked from this page.',
 };

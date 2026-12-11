@@ -217,14 +217,17 @@ test.describe('/site-quality/', () => {
     await expect(page.locator('.check .basis')).toHaveCount(0);
   });
 
-  test('is honest: local runs only, the workflow has never run; no CI badge, counts, compliance claims or links', async ({ page }) => {
+  test('is honest: local runs, a staging-only GitHub run, nothing claimed for production; no CI badge, counts, compliance claims or links', async ({ page }) => {
     await page.goto('/site-quality/');
     const text = await mainText(page);
-    expect(text).toContain('has been written but has never run');
+    expect(text).toContain('Run on GitHub: the GitHub Actions workflow has run, and the live smoke check has run against the staging deployment');
+    expect(text).toContain('This page cites no run records');
     expect(text).toContain('Implemented:');
     expect(text).toContain('Run locally:');
-    expect(text).toContain('Never run: the live smoke check');
-    expect(text).toContain('only its unit tests have run');
+    expect(text).toContain('Not yet run: the live smoke check against production. Only staging has been deployed; production has not.');
+    expect(text).toContain('Run against the staging deployment only');
+    expect(text).toContain('Repository paths are shown as text and are not linked from this page.');
+    expect(text).not.toMatch(/never run|nothing has been deployed/i);
     expect(text).toContain('the 404 page deliberately has none');
     expect(text).toContain('on Home only');
     expect(text).toContain('Limitation / not measured');
@@ -233,7 +236,7 @@ test.describe('/site-quality/', () => {
     expect(text).not.toMatch(/\b(92|107|42)\b/); // no historical test counts without saved logs
     expect(text).not.toMatch(/compliant|conforms? to/i);
     await expect(page.locator('main img, main svg')).toHaveCount(0);
-    await expect(page.locator('main a')).toHaveCount(0); // repository paths stay text until publication
+    await expect(page.locator('main a')).toHaveCount(0); // repository paths stay text, as the page says
     await expect(page.locator('#not-done li')).toHaveCount(site.quality.notYetDone.length);
   });
 });

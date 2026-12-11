@@ -6,7 +6,7 @@ database, CMS or server-side rendering. The site is meant to be served from GitH
 
 > **Status:** this is the `astro-rebuild` branch. Home, Experience, CV, Contact, Site quality and the
 > 404 page, and both case studies (RAG QA Lab and FinTech Ledger), are built with real, evidence-labelled content. The previous Next.js site lives on `main` and at the `legacy-next-vercel` tag, and is still what
-> Vercel serves. Nothing from this branch is deployed.
+> Vercel serves. A `noindex` staging build of this branch is live at `https://saim-qa.github.io/`; production has not been deployed.
 
 ## Requirements
 
@@ -196,8 +196,8 @@ To check the variable plumbing on GitHub before cutover without any production r
 to a value that is neither `true` nor `false` (for example `maybe`) and push one staging tag: the
 `plan` job should report that staging is denied. Then unset the variable again.
 
-Repository rename to `saim-qa.github.io`, production cutover and Vercel decommissioning are each a
-separate, explicit authorization.
+The repository has been renamed to `saim-qa.github.io` (done). Production cutover and Vercel
+decommissioning are each a separate, explicit authorization.
 
 ## Site data, schema and content rules
 
@@ -254,10 +254,10 @@ Rules the schema enforces:
   Employer product names are generalised. Only Neo4j GraphAcademy is named as a course issuer; the other
   courses are listed by exact title.
 - **Site quality** only *describes* checks (class `static`). It states no counts, no run results and no
-  CI claim, because no run log is saved and the GitHub Actions workflow has never run. The schema bans
+  CI claim, because no run log is saved and no run records are cited. The schema bans
   "CI passed/passing/badge" wording and any accessibility-standard compliance claim. Repository paths are
-  plain text, not links, until the repository is published at its final address. When a workflow run
-  exists, add `ci` evidence with its permalink and relax the wording ban in the same change.
+  plain text, not links. To publish a workflow result, add `ci` evidence with its permalink and relax the
+  wording ban in the same change.
 - **404** is `noindex` in both stages, has no canonical address, and is excluded from the sitemap. The
   SEO check allows `noindex` on `404.html` only. GitHub Pages serves `404.html` for unknown paths.
 - **Contact** and **404** omit the dark contact band (the footer bar stays) so the details are not
