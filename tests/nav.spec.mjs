@@ -156,9 +156,11 @@ test.describe('mobile menu', () => {
       }
     });
 
-    test('no client JavaScript was added: no scripts on the page, and no Escape or outside-tap handler', async ({ page }) => {
+    test('no menu JavaScript was added: the only script is the theme script, and there is no Escape or outside-tap handler', async ({ page }) => {
       await page.goto('/');
-      expect(await page.locator('script').count()).toBe(0);
+      expect(await page.locator('script[src]').count()).toBe(0);
+      expect(await page.locator('script').count()).toBe(1);
+      expect(await page.locator('script').first().textContent()).toContain('localStorage');
       const menu = page.locator('details.menu');
       await menu.locator('summary').click();
       await page.keyboard.press('Escape');

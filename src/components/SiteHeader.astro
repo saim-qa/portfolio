@@ -6,6 +6,7 @@ const here = Astro.url.pathname.replace(/\/?$/, '/');
 <header class="masthead">
   <div class="wrap masthead__row">
     <a class="wordmark" href="/">{site.profile.name}</a>
+    <div class="masthead__tools">
     <nav class="nav nav--wide" aria-label="Primary">
       <ul>
         {items.map((r) => (
@@ -15,6 +16,10 @@ const here = Astro.url.pathname.replace(/\/?$/, '/');
         ))}
       </ul>
     </nav>
+    <button type="button" class="theme-toggle" data-theme-toggle>
+      <span class="theme-toggle__to-light" aria-hidden="true">Light</span><span class="theme-toggle__to-light sr-only">Switch to light mode</span>
+      <span class="theme-toggle__to-dark" aria-hidden="true">Dark</span><span class="theme-toggle__to-dark sr-only">Switch to dark mode</span>
+    </button>
     <nav class="nav nav--narrow" aria-label="Primary">
       <details class="menu">
         <summary>Menu</summary>
@@ -27,5 +32,6 @@ const here = Astro.url.pathname.replace(/\/?$/, '/');
         </ul>
       </details>
     </nav>
+    </div>
   </div>
 </header>

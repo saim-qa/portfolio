@@ -32,7 +32,10 @@ for (const p of PAGES) {
       await expect(page.getByRole('main')).toBeVisible();
       await expect(page.getByRole('contentinfo')).toBeVisible();
       expect(scripts).toEqual([]);
-      expect(await page.locator('script').count()).toBe(0);
+      // Exactly one script: the inline theme script. No external scripts.
+      expect(await page.locator('script[src]').count()).toBe(0);
+      expect(await page.locator('script').count()).toBe(1);
+      expect(await page.locator('script').first().textContent()).toContain('localStorage');
     });
 
     test('the current page is marked in the navigation (or footer)', async ({ page }) => {
@@ -61,7 +64,7 @@ for (const p of PAGES) {
 
     for (const scheme of ['light', 'dark']) {
       test.describe(`${scheme}`, () => {
-        test.use({ colorScheme: scheme });
+        useTheme(scheme);
         for (const [name, viewport] of [['desktop', DESKTOP], ['mobile', MOBILE]]) {
           test(`axe: no violations (${name}) — automated only, not a conformance claim`, async ({ page }) => {
             await page.setViewportSize(viewport);
@@ -79,6 +82,16 @@ for (const p of PAGES) {
         }
       });
     }
+  });
+}
+
+
+// The theme comes from the site's own saved preference, not the OS. Emulate the OPPOSITE OS setting so every
+// theme-dependent test also proves the OS setting is ignored.
+function useTheme(scheme) {
+  test.use({ colorScheme: scheme === 'light' ? 'dark' : 'light' });
+  test.beforeEach(async ({ page }) => {
+    if (scheme === 'light') await page.addInitScript(() => localStorage.setItem('theme', 'light'));
   });
 }
 
@@ -206,7 +219,7 @@ test.describe('/contact/', () => {
     // the location is stated once: in the lede, not repeated above the heading
     await expect(page.locator('.page__head .label')).toHaveText(site.profile.name);
     await expect(page.locator('main a[href="https://github.com/saim-qa"]')).toHaveCount(1);
-    await expect(page.locator('form, input, textarea, button')).toHaveCount(0);
+    await expect(page.locator('form, input, textarea, button:not(.theme-toggle)')).toHaveCount(0);
     await expect(page.locator('section.contact')).toHaveCount(0);
     for (const a of await page.locator('main a[href^="http"]').all()) expect(await a.getAttribute('rel')).toContain('noopener');
   });
@@ -272,7 +285,7 @@ test.describe('404 page', () => {
 
   for (const scheme of ['light', 'dark']) {
     test.describe(`${scheme}`, () => {
-      test.use({ colorScheme: scheme });
+      useTheme(scheme);
       for (const [name, viewport] of [['desktop', DESKTOP], ['mobile', MOBILE]]) {
         test(`axe: no violations (${name})`, async ({ page }) => {
           await page.setViewportSize(viewport);

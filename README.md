@@ -66,10 +66,10 @@ npx playwright test
 - **SEO:** the stage-specific contract in the table above, plus `lang`, title, description and a
   canonical URL on every page.
 - **Links:** every internal `href`/`src` and `#fragment` resolves inside the build; no `http:` URLs.
-- **Budgets:** per-page HTML, total CSS, font sizes, and zero client-side JavaScript (for now).
+- **Budgets:** per-page HTML, total CSS, font sizes, zero external JavaScript files, and exactly one inline script per page (the theme script, 700 bytes at most).
 - **Browser tests (`tests/home.spec.mjs`):** exact copy, one `h1`, landmarks, no annotation layer,
   unbuilt routes rendered as text, the mobile `<details>` menu (mouse
-  and keyboard), skip link, focus order, visible focus rings and 44px targets, no client JavaScript,
+  and keyboard), skip link, focus order, visible focus rings and 44px targets, no external JavaScript (only the inline theme script),
   no console errors, no third-party requests, same-origin fonts, axe in light and dark at desktop and
   mobile (and with the menu open), reflow at 320, 375, 768 and 1280px, forced-colors, and `noindex`
   on staging.
@@ -78,7 +78,26 @@ npx playwright test
 
 Review screenshots (full page, about 1280, 768 and 375px, light and dark) come from
 `node scripts/screenshots.mjs --out <folder>` after a staging build. It starts its own preview
-server and stops it afterwards.
+server and stops it afterwards. The theme is chosen by the site's own saved preference, not the OS, so
+the script saves the light preference before it takes the light shots.
+
+### Theme (dark by default, light on request)
+
+Dark is the default for every first-time visitor, whatever their operating system prefers. A visitor can
+switch to the light theme with the text toggle in the header ("Light" / "Dark"), and the choice is
+remembered in `localStorage` across pages and visits. If storage is blocked the site stays usable and dark.
+
+- **Palettes** live in `src/styles/tokens.css`: the dark values on `:root`, the light values on
+  `:root[data-theme="light"]`. `color-scheme` follows the active theme. Components only use the variables.
+- **The one inline script** is in `Base.astro`'s `<head>`. It applies a saved light choice before first paint
+  (no flash), switches the theme when the toggle is clicked and saves the choice. It is an approved,
+  narrow exception to the no-client-JavaScript rule: theme selection and persistence only. There is no external
+  JavaScript file, no framework and no dependency, and `scripts/check-budgets.mjs` fails the build if a page has
+  any other script, an external script, or a theme script over 700 bytes.
+- **Without JavaScript** the page renders in dark and the inert toggle is hidden.
+- **Tests:** `tests/theme.spec.mjs` covers the default, switching, persistence, blocked storage, keyboard and
+  the header at 320 to 1280px; the axe suites run each theme by saving the preference, with the opposite OS
+  setting emulated.
 
 ### Privacy and content-integrity check
 
