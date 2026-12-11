@@ -2,37 +2,21 @@
 export const pages = {
   experience: {
     title: 'Experience',
-    description: 'Roles, skills by role, training and education of Saim Abdul Qudoos, Senior QA Engineer testing AI-powered products. Stated on the CV and self-reported.',
+    description: 'Roles, skills by role, training and education of Saim Abdul Qudoos, Senior QA Engineer testing AI-powered products.',
     h1: 'Experience',
   },
   cv: {
     title: 'CV',
     description: 'Download the CV of Saim Abdul Qudoos, Senior QA Engineer, as a PDF.',
     h1: 'CV',
-    lede: 'My full CV, published as a PDF exactly as I wrote it.',
-    decision: 'This is my original CV, published unchanged. Its wording, product references, figures and document metadata have been preserved.',
-    downloadLabel: 'Download the CV (PDF)',
-    identity: {
-      class: 'ref',
-      source: 'static/cv.pdf, and the SHA-256 shown above',
-      basis: 'The build, the privacy check and the live smoke check all compare the served file with this hash.',
-    },
-    limit: {
-      class: 'limit',
-      text: 'The original may contain self-reported figures beyond the five shown on the Experience page. None of them is independently shown on this site.',
-      source: 'This page; cv.pdf',
-      basis: 'The file is served byte-for-byte; this site does not check what it claims.',
-    },
+    lede: 'My full CV as a PDF.',
+    downloadLabel: 'Download CV (PDF)',
   },
   contact: {
     title: 'Contact',
-    description: 'Email, phone, LinkedIn and GitHub for Saim Abdul Qudoos, Senior QA Engineer in Lahore, Pakistan.',
+    description: 'Email, phone, LinkedIn and GitHub for Saim Abdul Qudoos, Senior QA Engineer based in Lahore, Pakistan.',
     h1: 'Contact',
-  },
-  siteQuality: {
-    title: 'Site quality',
-    description: 'How this site is checked: what each automated check asserts, what it cannot show, and what has not been run yet.',
-    h1: 'Site quality',
+    lede: 'Based in Lahore, Pakistan (PKT, UTC+5).',
   },
   notFound: {
     title: 'Page not found',

@@ -4,13 +4,12 @@ import { scanText, stripApprovedPhone, RULES } from './privacy-rules.mjs';
 import { APPROVED_PHONE_LAST10 as L } from './approved-contact.mjs';
 import { contact } from '../src/data/contact.mjs';
 
-const names = ['Alpha Beta', 'R/S'];
 const national = '0' + L;                         // 0333...
 const intl = '+92' + L;                           // +92333...
 const spaced = `+92 ${L.slice(0, 3)} ${L.slice(3)}`;
 const dashed = `0${L.slice(0, 3)}-${L.slice(3)}`;
 const wrong = (s) => s.slice(0, -1) + String((Number(s.at(-1)) + 1) % 10); // one digit different
-const clean = (t) => scanText(t, names);
+const clean = (t) => scanText(t);
 
 // ---- sole approved phone exception (asserts use booleans so no number is ever printed) ----
 test('the approved phone constant matches the site data', () => {
@@ -56,9 +55,10 @@ test('legitimate figures on the page are not flagged', () => {
 });
 
 // ---- existing safeguards still hold ----
-test('confidential names are still detected (entry number only), including across whitespace', () => {
-  assert.deepEqual(clean('about alpha    beta here'), ['confidential term (list entry #1)']);
-  assert.deepEqual(clean('the R/S module'), ['confidential term (list entry #2)']);
+test('there is no confidential-names list: the scan takes only text, and the public TeamSolve product names are allowed', () => {
+  assert.equal(scanText.length, 1, 'scanText takes the text and nothing else');
+  assert.deepEqual(clean('Knowledge Twin and Twin Connect are TeamSolve products.'), []);
+  assert.deepEqual(clean('<p>Testing the Knowledge Twin AI chat through Twin Connect integrations</p>'), []);
 });
 
 test('local paths and placeholder leaks are still flagged', () => {
@@ -67,8 +67,8 @@ test('local paths and placeholder leaks are still flagged', () => {
 });
 
 test('no rule has been removed (guards against accidental deletion)', () => {
-  const names = RULES.map((r) => r.name).join('|');
-  for (const k of ['phone number', 'local filesystem path', '99.7', '500K+', '200+ test cases', '95%', '15 Postman', 'unseen', 'placeholder']) assert.ok(names.includes(k), k);
+  const ruleNames = RULES.map((r) => r.name).join('|');
+  for (const k of ['phone number', 'local filesystem path', '99.7', '500K+', '200+ test cases', '95%', '15 Postman', 'unseen', 'placeholder']) assert.ok(ruleNames.includes(k), k);
 });
 
 // ---- the single approved binary: the CV, by exact path and pinned hash ----
@@ -120,4 +120,26 @@ test('only the exact FinTech Actions run permalink is exempt from the phone-numb
   // blocked: wrong id shapes (a different length, a leading zero, trailing glue)
   for (const id of ['4687540116', '468754011620', '46875401162345', '03451234567']) blocked(`https://github.com/saim-qa/fintech-transaction-qa/actions/runs/${id}`);
   blocked(`${run}12`);
+});
+
+// ---- the CLI itself needs no secret and no list ----
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, copyFileSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+test('check-privacy.mjs runs with no CONFIDENTIAL_NAMES and no list, passes a clean build and still fails a bad one', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'privacy-'));
+  try {
+    copyFileSync(new URL('../static/cv.pdf', import.meta.url), join(dir, 'cv.pdf'));
+    writeFileSync(join(dir, 'index.html'), '<p>Knowledge Twin and Twin Connect</p>');
+    const env = { ...process.env }; delete env.CONFIDENTIAL_NAMES;
+    const run = () => spawnSync(process.execPath, [new URL('./check-privacy.mjs', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'), '--dir', dir], { env, encoding: 'utf8' });
+    const ok = run();
+    assert.equal(ok.status, 0, ok.stdout + ok.stderr);
+    assert.match(ok.stdout, /PASS privacy/);
+    assert.ok(!/confidential|names-file|CONFIDENTIAL_NAMES/i.test(ok.stdout + ok.stderr));
+    writeFileSync(join(dir, 'bad.html'), '<p>TODO C:\\Users\\someone</p>');
+    const bad = run();
+    assert.notEqual(bad.status, 0, 'a local path and a placeholder still fail the check');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });

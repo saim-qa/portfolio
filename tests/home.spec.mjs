@@ -3,7 +3,6 @@ import AxeBuilder from '@axe-core/playwright';
 import { site } from '../src/data/site.mjs';
 
 const ORIGIN = 'http://127.0.0.1:4321';
-const MARKS = ['Observed', 'Static count', 'CI record', 'CV-stated', 'Limitation / not measured'];
 const SCHEMES = ['light', 'dark'];
 const DESKTOP = { width: 1280, height: 900 };
 const MOBILE = { width: 375, height: 812 };
@@ -19,43 +18,55 @@ test.describe('structure and content', () => {
     await expect(page.getByRole('contentinfo')).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Primary' })).toHaveCount(1); // the other is display:none
     const h2 = await page.locator('main h2, footer h2, section.contact h2').allTextContents();
-    expect(h2).toEqual(expect.arrayContaining(['What I test', 'Selected work', 'Experience in brief', 'Contact']));
+    expect(h2).not.toContain('What I test');
+    expect(h2).toEqual(expect.arrayContaining(['Selected work', 'Experience in brief', 'Contact']));
   });
 
   test('approved copy appears exactly as reviewed', async ({ page }) => {
     await page.goto('/');
     const body = (await page.locator('body').innerText()).replace(/\s+/g, ' ');
+    const homeFact = (p) => p.facts.find((x) => x.id === p.homeFactId);
     const must = [
-      site.profile.intro, site.profile.strip, site.preview.notice, site.preview.basis, site.preview.linkText,
-      'The repository includes automated accessibility, link and privacy checks.',
-      "The automated answer-path tests use a fake or mocked model, and Ollama is never contacted. They check the structure and safety of the answer path, not whether a real model's answers are correct. A valid citation number shows only that a supplied passage was cited, not that it supports the answer.",
-      'Not measured here: these are counts of what is written, not of runs or passes. No execution results are claimed on this page.',
-      'As of commit b3af7d7, 2026-12-10.', 'As of commit eb2a0c9, 2026-12-02.',
-      ...site.capabilities.flatMap((c) => [c.heading, ...c.pointers.map((p) => p.text)]),
+      site.profile.intro,
+      ...site.projects.flatMap((p) => [p.description, homeFact(p).value, homeFact(p).label]),
+      ...site.profile.careerFactIds.flatMap((id) => { const f = site.experience.figures.find((x) => x.id === id); return [f.value, f.label]; }),
       ...site.roles.map((r) => r.summary),
     ];
-    for (const s of must) expect(body, s.slice(0, 60)).toContain(s.replace(/\s+/g, ' '));
-    // headline numbers
-    for (const n of ['56', '24 + 12', '4', '18', '77']) expect(await page.locator('.result__num', { hasText: new RegExp(`^${n.replace('+', '\\+')}$`) }).count(), n).toBe(1);
+    for (const t of must) expect(body, t.slice(0, 60)).toContain(t.replace(/\s+/g, ' '));
+    expect(homeFact(site.projects[0]).value).toBe('33/36');
+    expect(homeFact(site.projects[1]).value).toBe('13/14');
   });
 
-  test('the FinTech 77 is labelled as a static count of pm.test blocks, with no CI claim', async ({ page }) => {
+  test('the hero is short, with a CV download and a Contact link, and no removed panels', async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
     await page.goto('/');
-    const fin = page.locator('article.project--supporting');
-    const r77 = fin.locator('.result', { hasText: '77' });
-    await expect(r77).toContainText('pm.test blocks');
-    await expect(r77).toContainText('Static count');
-    await expect(r77).toContainText('Counted statically');
-    await expect(fin).not.toContainText(/CI record|Newman|passed|green/i);
+    expect(site.profile.intro.split(/\s+/).length).toBeLessThanOrEqual(50);
+    await expect(page.locator('.hero a.btn')).toHaveText(['Download CV', 'Contact']);
+    await expect(page.getByRole('link', { name: 'Download CV' })).toHaveAttribute('href', '/cv.pdf');
+    await expect(page.getByRole('link', { name: 'Contact', exact: true }).first()).toBeVisible();
+    await expect(page.locator('.hero a.btn', { hasText: 'Contact' })).toHaveAttribute('href', '#contact');
+    await expect(page.locator('.hero__facts .result')).toHaveCount(3);
+    expect(await page.locator('.hero__facts .result__num').allTextContents()).toEqual(['5+', '15+', '10K+']);
+    for (const sel of ['aside.pv', '.index', '.employer', '.quality', '.pointer', '.strip', '.limit', '.asof']) await expect(page.locator(sel), sel).toHaveCount(0);
+    await expect(page.getByText('About this site')).toHaveCount(0);
+    await expect(page.locator('footer a', { hasText: 'Site quality' })).toHaveCount(0);
   });
 
-  test('the mocked-model limitation is explicit in the RAG panel and the capability index', async ({ page }) => {
+  test('each project card shows one stand-out result, with no limitation callout or dataset strip', async ({ page }) => {
     await page.goto('/');
-    const rag = page.locator('article.project--flagship .limit');
-    await expect(rag).toContainText('fake or mocked model');
-    await expect(rag).toContainText('Ollama is never contacted');
-    await expect(rag).toContainText('Limitation / not measured');
-    await expect(page.locator('.pointer', { hasText: 'fake model; there is no real-model evaluation' })).toHaveCount(1);
+    for (const art of ['article.project--flagship', 'article.project--supporting']) {
+      await expect(page.locator(art + ' .result')).toHaveCount(1);
+      await expect(page.locator(art + ' .project__more a')).toHaveCount(1);
+    }
+    await expect(page.locator('article.project--flagship .result')).toContainText('one recorded local run');
+    await expect(page.locator('article.project--supporting .result')).toContainText('run #2 failed on purpose');
+    await expect(page.locator('article.project--supporting')).not.toContainText(/pm\.test|\b77\b/);
+  });
+
+  test('the home page makes no claim about real-model testing either way', async ({ page }) => {
+    await page.goto('/');
+    const text = (await page.locator('body').innerText()).replace(/\s+/g, ' ');
+    expect(text).not.toMatch(/no real[- ]model|never (tested|evaluated)|fake model/i);
   });
 
   test('RAG is dominant: flagship panel is larger and its title set bigger than FinTech', async ({ page }) => {
@@ -68,7 +79,7 @@ test.describe('structure and content', () => {
     expect(rag.fs).toBeGreaterThan(fin.fs * 1.5);
   });
 
-  test('content rules: no unseen / 817 / Python / excluded claims / confidential names list items', async ({ page }) => {
+  test('content rules: no unseen / 817 / Python / excluded claims', async ({ page }) => {
     await page.goto('/');
     const text = await page.locator('body').innerText();
     for (const re of [/unseen/i, /\b817\b/, /python/i, /99\.[78]/, /500\s?K\+/i, /200\+\s*test case/i, /\b95\s?%/, /15 Postman/i, /open to (work|opportunit)/i]) {
@@ -76,78 +87,24 @@ test.describe('structure and content', () => {
     }
   });
 
-  test('every claim carries an evidence mark, a source and a basis', async ({ page }) => {
+  test('no evidence annotations: no marks, legends, sources, bases or commit hashes', async ({ page }) => {
     await page.goto('/');
-    for (const sel of ['.result', '.pointer', '.strip', '.limit', '.role']) {
-      const items = page.locator(sel);
-      const n = await items.count();
-      expect(n, sel).toBeGreaterThan(0);
-      for (let i = 0; i < n; i++) {
-        const t = await items.nth(i).innerText();
-        expect(t, `${sel} #${i} mark`).toMatch(new RegExp(MARKS.map((m) => m.replace('/', '\\/')).join('|')));
-        expect(t, `${sel} #${i} source`).toMatch(/Source:/);
-        if (sel !== '.role') expect(t, `${sel} #${i} basis`).toMatch(/Basis:/);
-      }
-    }
-    const used = await page.locator('.mark').allTextContents();
-    for (const m of used) expect(MARKS).toContain(m.replace(/^[●◆■○▲]\s*/, '').trim());
+    await expect(page.locator('.mark, .basis, .key, [class*="basis"]')).toHaveCount(0);
+    const text = await page.locator('body').innerText();
+    for (const re of [/Source:/, /Basis:/, /CV-stated/, /Static count/, /Implementation reference/, /Observed\b/, /CI record/, /not independently/i, /\b(b3af7d7|eb2a0c9)\b/, /golden_questions\.json/]) expect(text, String(re)).not.toMatch(re);
   });
 
-  test('hero preview: three approved counts from the typed data, marked static, framed as counts not results', async ({ page }) => {
-    await page.setViewportSize(DESKTOP);
-    await page.goto('/');
-    const pv = page.locator('aside.pv');
-    await expect(pv).toBeVisible();
-    const rag = site.projects[0];
-    for (const f of rag.facts) {
-      const row = pv.locator('.pv__row', { hasText: f.label });
-      await expect(row).toHaveCount(1);
-      await expect(row.locator('.pv__num')).toHaveText(f.value);
-      await expect(row).toContainText('Static count');
-    }
-    await expect(pv).toContainText(site.preview.notice);
-    await expect(pv).toContainText(/Source:.*golden_questions\.json.*commit b3af7d7/);
-    await expect(pv).toContainText('Basis:');
-    // not presented as an architecture figure or as results
-    await expect(page.locator('.plate, #fig-1')).toHaveCount(0);
-    expect((await pv.innerText())).not.toMatch(/passed|pass rate|coverage|architecture/i);
-    // the in-page link lands on the full RAG panel
-    await pv.getByRole('link').click();
-    await expect(page).toHaveURL(/#flagship-project$/);
-    await expect(page.locator('#flagship-project')).toBeInViewport();
-  });
 
-  test('CV-stated and project-evidence pointers are visibly distinguished', async ({ page }) => {
-    await page.goto('/');
-    const cv = await page.locator('.pointer--cv').first().evaluate((el) => getComputedStyle(el).borderLeftStyle);
-    const pr = await page.locator('.pointer--project').first().evaluate((el) => getComputedStyle(el).borderLeftStyle);
-    expect(cv).toBe('dotted');
-    expect(pr).toBe('solid');
-    expect(await page.locator('.pointer--cv').count()).toBe(5);
-    expect(await page.locator('.pointer--project').count()).toBe(5);
-  });
 
-  test('dataset strips have a text alternative and the right number of cells', async ({ page }) => {
-    await page.goto('/');
-    const strips = page.locator('.strip');
-    await expect(strips).toHaveCount(2);
-    const defs = site.projects[0].strips;
-    for (let i = 0; i < defs.length; i++) {
-      const bar = strips.nth(i).locator('.strip__bar');
-      await expect(bar).toHaveAttribute('role', 'img');
-      await expect(bar).toHaveAttribute('aria-label', defs[i].summary);
-      expect(await bar.locator('.cell').count()).toBe(defs[i].total);
-    }
-  });
 });
 
 test.describe('links and navigation', () => {
   test('unbuilt destinations are non-interactive text; only approved links exist', async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     await page.goto('/');
-    for (const r of site.routes.filter((x) => x.id !== 'site-quality')) {
+    for (const r of site.routes) {
       if (r.built) {
-        await expect(page.locator('nav.nav--wide a', { hasText: new RegExp(`^${r.label}$`) })).toHaveAttribute('href', r.href);
+        await expect(page.locator('nav.nav--wide a', { hasText: new RegExp(`^${r.label}$`) })).toHaveAttribute('href', r.navHref ?? r.href);
         await expect(page.locator('nav.nav--wide .pending', { hasText: r.label })).toHaveCount(0);
       } else {
         await expect(page.locator('nav.nav--wide .pending', { hasText: r.label })).toHaveCount(1);
@@ -155,8 +112,8 @@ test.describe('links and navigation', () => {
       }
     }
     const hrefs = await page.locator('a[href]').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
-    const builtHrefs = site.routes.filter((r) => r.built).map((r) => r.href);
-    const allowed = new Set(['/', '#main', '#flagship-project', ...builtHrefs, `mailto:${site.contact.email}`, `tel:${site.contact.phoneHref}`, site.contact.linkedin, site.contact.github]);
+    const builtHrefs = site.routes.filter((r) => r.built).map((r) => r.navHref ?? r.href);
+    const allowed = new Set(['/', '#main', '#contact', '/cv.pdf', ...builtHrefs, `mailto:${site.contact.email}`, `tel:${site.contact.phoneHref}`, site.contact.linkedin, site.contact.github]);
     for (const h of hrefs) expect(allowed.has(h), `unexpected link target ${h}`).toBe(true);
     for (const h of builtHrefs) expect(hrefs, `built route ${h} is linked`).toContain(h);
     // both case studies are built: the project panels and the navigation link to them, and nothing is inert any more
@@ -247,10 +204,10 @@ test.describe('keyboard, focus and targets', () => {
       expect(seen[1]).toBe(site.profile.name);
       if (name === 'desktop') expect(seen.slice(2, 7)).toEqual(['Experience', 'RAG QA Lab', 'FinTech Ledger', 'CV', 'Contact']);
       else expect(seen[2]).toMatch(/^Menu/);
-      // the hero preview's in-page link, the contact details and the footer link are all reachable
-      expect(seen.some((t) => t.startsWith('Full breakdown'))).toBe(true);
+      // the hero buttons and the contact details are reachable
+      expect(seen).toContain('Download CV');
       expect(seen).toContain(site.contact.email);
-      expect(seen[seen.length - 1]).toBe('Site quality');
+      expect(seen[seen.length - 1]).toBe(site.contact.github.replace('https://', ''));
       expect(seen.length).toBeGreaterThanOrEqual(10);
       expect(seen.length).toBeLessThan(40); // focus leaves the page: the loop ended on its own
     });
@@ -308,13 +265,13 @@ for (const scheme of SCHEMES) {
       test(`${width}px: numerals (including 24 + 12) stay on one line`, async ({ page }) => {
         await page.setViewportSize({ width, height: 900 });
         await page.goto('/');
-        for (const el of await page.locator('.result__num, .pv__num').all()) {
+        for (const el of await page.locator('.result__num').all()) {
           const lines = await el.evaluate((n) => { const r = n.getBoundingClientRect(); return Math.round(r.height / parseFloat(getComputedStyle(n).lineHeight)); });
           expect(lines).toBe(1);
         }
         // a numeral must never run into its label
-        for (const row of await page.locator('.pv__row, .result').all()) {
-          const gap = await row.evaluate((r) => { const n = r.querySelector('.pv__num, .result__num').getBoundingClientRect(); const l = r.querySelector('.pv__label, .result__label').getBoundingClientRect(); const side = Math.abs(l.top - n.top) < n.height; return side ? l.left - n.right : 999; });
+        for (const row of await page.locator('.result').all()) {
+          const gap = await row.evaluate((r) => { const n = r.querySelector('.result__num').getBoundingClientRect(); const l = r.querySelector('.result__label').getBoundingClientRect(); const side = Math.abs(l.top - n.top) < n.height; return side ? l.left - n.right : 999; });
           expect(gap).toBeGreaterThanOrEqual(8);
         }
       });
@@ -329,9 +286,9 @@ for (const scheme of SCHEMES) {
   });
 }
 
-test('forced-colors: strip cells keep a visible border and the page still renders', async ({ page }) => {
+test('forced-colors: strip cells keep a visible border and the case-study page still renders', async ({ page }) => {
   await page.emulateMedia({ forcedColors: 'active' });
-  await page.goto('/');
+  await page.goto('/projects/rag-qa-lab/');
   const cell = page.locator('.cell--probe').first();
   expect(await cell.evaluate((el) => parseFloat(getComputedStyle(el).borderTopWidth))).toBeGreaterThanOrEqual(1);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();

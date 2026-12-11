@@ -1,8 +1,5 @@
 ---
 import Base from '../layouts/Base.astro';
-import BasisLine from '../components/BasisLine.astro';
-import EvidenceMark from '../components/EvidenceMark.astro';
-import RouteLink from '../components/RouteLink.astro';
 import { site } from '../data/site.mjs';
 const { cv, pages } = site;
 const meta = pages.cv;
@@ -14,29 +11,8 @@ const kb = `${Math.round(cv.bytes / 1024)} KB`;
       <p class="label">{site.profile.name}</p>
       <h1>{meta.h1}</h1>
       <p class="lede">{meta.lede}</p>
-      <p class="page__note">{meta.decision}</p>
+      <p class="cv__action"><a class="btn btn--primary" href={cv.path} type="application/pdf">{meta.downloadLabel}</a></p>
+      <p class="cv__meta">PDF, {cv.pages} pages, {kb}</p>
     </div>
   </header>
-
-  <section class="section" aria-labelledby="dl-h">
-    <div class="wrap">
-      <h2 id="dl-h" class="sr-only">Download</h2>
-      <div class="download">
-        <p class="download__action"><a class="btn" href={cv.path} type="application/pdf">{meta.downloadLabel}</a></p>
-        <dl class="download__meta">
-          <div><dt class="label">Format</dt><dd>PDF, {cv.pages} pages, {kb}</dd></div>
-          <div><dt class="label">SHA-256</dt><dd class="download__hash">{cv.sha256}</dd></div>
-        </dl>
-        <BasisLine kind={meta.identity.class} source={meta.identity.source} basis={meta.identity.basis} />
-      </div>
-
-      <div class="limit" role="group" aria-label="Limitation">
-        <p class="limit__head"><EvidenceMark kind="limit" /></p>
-        <p class="limit__text">{meta.limit.text}</p>
-        <BasisLine kind="limit" source={meta.limit.source} basis={meta.limit.basis} showMark={false} />
-      </div>
-
-      <p class="more"><RouteLink id="experience">Experience, skills and training →</RouteLink></p>
-    </div>
-  </section>
 </Base>

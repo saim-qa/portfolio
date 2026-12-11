@@ -1,15 +1,12 @@
 ---
 import Base from '../layouts/Base.astro';
 import Hero from '../components/Hero.astro';
-import CapabilityIndex from '../components/CapabilityIndex.astro';
 import ProjectPanel from '../components/ProjectPanel.astro';
 import ExperienceBrief from '../components/ExperienceBrief.astro';
-import RouteLink from '../components/RouteLink.astro';
 import { site } from '../data/site.mjs';
 ---
 <Base title={`${site.profile.name} | Senior QA Engineer`} description={site.profile.description}>
   <Hero />
-  <CapabilityIndex />
   <section class="section" id="work" aria-labelledby="work-h">
     <div class="wrap">
       <div class="section__head"><h2 id="work-h">Selected work</h2></div>
@@ -18,12 +15,4 @@ import { site } from '../data/site.mjs';
     </div>
   </section>
   <ExperienceBrief />
-  <section class="section" id="quality" aria-labelledby="quality-h">
-    <div class="wrap">
-      <div class="quality">
-        <h2 id="quality-h" class="label quality__label">About this site</h2>
-        <p class="note">{site.qualityNote.text} <RouteLink id={site.qualityNote.routeId}>See how →</RouteLink></p>
-      </div>
-    </div>
-  </section>
 </Base>

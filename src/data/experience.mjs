@@ -1,48 +1,60 @@
-// Experience page content. Every item is summarised from the CV (class "cv"; evidence stated once per role); nothing here is independently
-// shown by a repository. Only five figures are published on this page (see `figures`); the schema
-// rejects any other figure. Employer product names are generalised in this text.
-const TS = { class: 'cv', source: 'CV, TeamSolve role', basis: 'Summarised and condensed from the CV’s description of this role; not independently shown here.' };
-const PDMA = { class: 'cv', source: 'CV, PDMA role', basis: 'Summarised and condensed from the CV’s description of this role; not independently shown here.' };
-const ALL = { class: 'cv', source: 'CV, Alliance Tech role', basis: 'Summarised and condensed from the CV’s description of this role; not independently shown here.' };
+// Experience page content, summarised from the CV and the author's own confirmed testing experience. Only five figures are
+// published on this page (see `figures`); the schema rejects any other figure.
+// TeamSolve's public product names are used exactly as follows: Knowledge Twin (the product), Twin Connect (the platform)
+// and TwinConnect AI Chat (the AI chat feature). Product capabilities are described only as things the author tested,
+// never as marketing claims or personal achievements.
 
 export const experience = {
-  intro: 'Three roles across AI-driven enterprise SaaS, a government data platform, and web and mobile applications. This page summarises and condenses the responsibilities and skills described on my CV. The figures are self-reported and have not been independently verified.',
+  intro: '5+ years in software QA across AI-driven enterprise SaaS, a government data platform, and web and mobile applications.',
   figures: [
-    { id: 'years', value: '5+', label: 'years in software QA', class: 'cv', source: 'CV, Professional summary and role dates', basis: 'Self-reported; consistent with continuous role dates from Feb 2021 to the present.' },
-    { id: 'team', value: '6', label: 'engineers in the QA team I work with at TeamSolve', class: 'cv', source: 'CV, TeamSolve role', basis: 'Self-reported team size. It describes the team I work with, not a management role.' },
-    { id: 'rbac', value: '15+', label: 'RBAC roles tested at TeamSolve', class: 'cv', source: 'CV, TeamSolve role', basis: 'Self-reported; the CV does not state the period or scope.' },
-    { id: 'devices', value: '12+', label: 'device and OS configurations the survey app was validated across at PDMA', class: 'cv', source: 'CV, PDMA role', basis: 'Self-reported; the CV does not list the configurations.' },
-    { id: 'users', value: '10K+', label: 'users of the disaster-risk dashboards fed by the PDMA survey app', class: 'cv', source: 'CV, PDMA role', basis: 'Self-reported; the CV does not state where the user figure comes from.' },
+    { id: 'years', value: '5+', label: 'years in software QA' },
+    { id: 'team', value: '6', label: 'engineers in the QA team I work with at TeamSolve' },
+    { id: 'rbac', value: '15+', label: 'RBAC roles tested at TeamSolve' },
+    { id: 'devices', value: '12+', label: 'device and OS configurations the survey app was validated across at PDMA' },
+    { id: 'users', value: '10K+', label: 'users of the disaster-risk dashboards fed by the PDMA survey app' },
   ],
   details: [
     {
-      roleId: 'teamsolve', ...TS,
+      roleId: 'teamsolve',
+      intro: 'Knowledge Twin is TeamSolve’s product, built on the Twin Connect platform. The TwinConnect AI Chat is its AI chat feature.',
       groups: [
         {
-          heading: 'AI feature quality',
+          heading: 'AI and knowledge-management QA',
           items: [
-            'Functional and behavioural testing of an AI chat over maintenance and operational records, checking generated answers for relevance, factual accuracy and consistency against the underlying records.',
-            'Testing document-grounded responses: answers supported by the source documents, retrieved content relevant to the question, and unsupported or invented details logged as hallucination defects.',
-            'Designing prompt and scenario test sets: rephrased questions, ambiguous and incomplete inputs, and boundary and out-of-scope requests, comparing expected and actual behaviour.',
-            'Validating AI-generated quality-check output against defined expected results for correctness, completeness and relevance, and re-testing after prompt or application changes.',
+            'Functional and behavioural testing of the TwinConnect AI Chat over maintenance and operational records, checking generated answers for relevance, factual accuracy and consistency against the underlying records.',
+            'Tested natural-language queries against operational data, and the AI-generated dashboard observations and alerts.',
+            'Tested document-grounded responses in Chat Documents (DocAI): answers supported by the source documents, retrieved content relevant to the question, explicit source citations displayed with answers, and unsupported or invented details logged as hallucination defects.',
+            'Designed prompt and scenario test sets: rephrased questions, ambiguous and incomplete inputs, and boundary and out-of-scope requests, comparing expected and actual behaviour.',
+            'Validated AI-generated quality-check output against defined expected results for correctness, completeness and relevance, and re-tested after prompt or application changes.',
             'Regression testing of AI-powered features after application, prompt or model changes, comparing responses for repeatability.',
             'End-to-end AI integration flows (document upload and processing, retrieval and the generated response) across the frontend, AI application APIs and backend services, including failure handling and partial results.',
           ],
         },
         {
-          heading: 'Automation and delivery',
+          heading: 'Enterprise operational workflows',
           items: [
-            'Built Playwright UI and Postman/Newman API automation frameworks in JavaScript, covering work-order workflows, a knowledge-management module, dashboard integrations and the APIs behind AI features, across Chromium, Firefox and WebKit.',
-            'Integrated the automated suites into CI/CD pipelines as a pre-release quality gate.',
-            'Reduced flaky tests through stable selectors and isolated test data, keeping the suite trusted as a release gate.',
+            'Tested work-order workflows, inspections, daily rounds and preventive-maintenance scheduling.',
+            'Tested GIS, maps and spatial asset tracking.',
+            'Tested sampling, laboratory and compliance workflows, and digital forms with offline and mobile field capture.',
+            'Tested audit logs, log books and activity history, Excel and PDF exports, and automated and scheduled reports.',
           ],
         },
         {
-          heading: 'Data and access control',
+          heading: 'Integration and data-quality testing',
           items: [
+            'Tested integrations with CMMS, SCADA, laboratory and other systems, and the dashboard integrations.',
             'Defined validation protocols for AI-generated output and AI pipeline data, covering completeness, format and consistency with source records.',
             'Validated data integrity with SQL across service boundaries, reconciling API responses against database state.',
+          ],
+        },
+        {
+          heading: 'Security, access control and automation',
+          items: [
             'RBAC testing across 15+ roles against permission-boundary cases, extended to AI features so responses do not expose documents or records outside a user’s permissions.',
+            'Tested tenant isolation, single sign-on (SSO) and multi-factor authentication (MFA).',
+            'Built Playwright UI and Postman/Newman API automation frameworks in JavaScript, covering Workbench work-order workflows, Knowledge Manager, dashboard integrations and the APIs behind AI features, across Chromium, Firefox and WebKit.',
+            'Integrated the automated suites into CI/CD pipelines as a pre-release quality gate.',
+            'Reduced flaky tests through stable selectors and isolated test data, keeping the suite trusted as a release gate.',
           ],
         },
         {
@@ -56,7 +68,7 @@ export const experience = {
       ],
     },
     {
-      roleId: 'pdma', ...PDMA,
+      roleId: 'pdma',
       groups: [
         {
           heading: 'Scope and responsibilities',
@@ -73,7 +85,7 @@ export const experience = {
       ],
     },
     {
-      roleId: 'alliance', ...ALL,
+      roleId: 'alliance',
       groups: [
         {
           heading: 'Scope and responsibilities',
@@ -90,9 +102,6 @@ export const experience = {
     },
   ],
   skills: {
-    class: 'cv',
-    source: 'CV, Professional experience and Technical skills',
-    basis: 'A skill is shown against a role only where the CV ties it to that role.',
     rows: [
       { skill: 'Playwright and JavaScript, across Chromium, Firefox and WebKit', roleIds: ['teamsolve'] },
       { skill: 'Postman and Newman API automation', roleIds: ['teamsolve'] },
@@ -105,13 +114,10 @@ export const experience = {
       { skill: 'JMeter load testing and OWASP-aligned security testing', roleIds: ['alliance'] },
       { skill: 'Boundary value analysis and equivalence partitioning', roleIds: ['alliance'] },
     ],
-    alsoNote: 'Also listed in the CV’s skills section, not tied to a role here:',
+    alsoNote: 'Also listed:',
     alsoListed: ['Cypress', 'Jira', 'TestRail', 'Azure DevOps', 'MongoDB'],
   },
   training: {
-    class: 'cv',
-    source: 'CV, Training & Certifications',
-    basis: 'Course titles as listed on the CV. No dates, scores or credentials are claimed here.',
     courses: [
       { title: 'Neo4j & LLM Fundamentals', issuer: 'Neo4j GraphAcademy' },
       { title: 'Test Automation with Cypress' },
@@ -120,9 +126,6 @@ export const experience = {
     ],
   },
   education: {
-    class: 'cv',
-    source: 'CV, Education',
-    basis: 'Stated on the CV; not independently shown here.',
     entries: [
       { degree: 'MS, Remote Sensing & Geo Information Science', institution: 'Institute of Space Technology (IST), Islamabad', years: '2020 – 2023' },
       { degree: 'BS, Remote Sensing & GIS', institution: 'Government College University, Faisalabad', years: '2015 – 2019' },

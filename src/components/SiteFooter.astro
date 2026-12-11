@@ -1,6 +1,5 @@
 ---
 import { site } from '../data/site.mjs';
-import RouteLink from './RouteLink.astro';
 interface Props { band?: boolean }
 const { band = true } = Astro.props;
 const { contact } = site;
@@ -19,6 +18,5 @@ const { contact } = site;
 <footer class="footer">
   <div class="wrap">
     <p>&copy; 2026 {site.profile.name}</p>
-    <p><RouteLink id="site-quality">Site quality</RouteLink></p>
   </div>
 </footer>

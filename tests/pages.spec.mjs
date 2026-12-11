@@ -3,16 +3,14 @@ import AxeBuilder from '@axe-core/playwright';
 import { createHash } from 'node:crypto';
 import { site } from '../src/data/site.mjs';
 import { cv } from '../src/data/cv.mjs';
-import { REF_BASIS, STATED_BASIS, CI_BASIS } from '../src/data/case-studies/common.mjs';
 
 const DESKTOP = { width: 1280, height: 900 };
 const MOBILE = { width: 375, height: 812 };
 const NAME = site.profile.name;
 const PAGES = [
   { path: '/experience/', meta: site.pages.experience, nav: 'Experience' },
-  { path: '/cv/', meta: site.pages.cv, nav: 'CV' },
+  { path: '/cv/', meta: site.pages.cv, nav: null }, // the CV nav item links to the PDF, so this page has no current-page item
   { path: '/contact/', meta: site.pages.contact, nav: 'Contact' },
-  { path: '/site-quality/', meta: site.pages.siteQuality, nav: null },
   { path: '/projects/rag-qa-lab/', meta: site.caseStudies.ragQaLab, nav: 'RAG QA Lab' },
   { path: '/projects/fintech-ledger/', meta: site.caseStudies.fintechLedger, nav: 'FinTech Ledger' },
 ];
@@ -45,7 +43,6 @@ for (const p of PAGES) {
         await expect(page.locator('nav.nav--wide a[aria-current="page"]')).toHaveCount(1);
       } else {
         await expect(page.locator('nav.nav--wide a[aria-current]')).toHaveCount(0);
-        await expect(page.locator('footer a', { hasText: 'Site quality' })).toHaveAttribute('href', '/site-quality/');
       }
     });
 
@@ -86,44 +83,34 @@ for (const p of PAGES) {
 }
 
 test.describe('/experience/ content', () => {
-  test('five self-reported figures, each CV-stated with a source and basis', async ({ page }) => {
+  test('no figures band, no source or basis annotations; the intro carries the years figure', async ({ page }) => {
     await page.goto('/experience/');
-    const figs = page.locator('.fig');
-    await expect(figs).toHaveCount(5);
-    expect(await figs.locator('.fig__num').allTextContents()).toEqual(['5+', '6', '15+', '12+', '10K+']);
-    for (let i = 0; i < 5; i++) {
-      const t = await figs.nth(i).innerText();
-      expect(t).toContain('CV-stated');
-      expect(t).toMatch(/Source:/);
-      expect(t).toMatch(/Basis: Self-reported/);
-    }
-    await expect(page.getByText('None is independently shown here', { exact: false })).toBeVisible();
+    await expect(page.locator('.fig, #figures')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'At a glance' })).toHaveCount(0);
+    const t = await mainText(page);
+    expect(t).toContain(site.experience.intro);
+    for (const re of [/CV-stated/, /Source:/, /Basis:/, /self-reported/i]) expect(t, String(re)).not.toMatch(re);
+    await expect(page.locator('main a[href="/cv.pdf"]')).toHaveCount(1);
+    await expect(page.locator('main a[href="/cv/"]')).toHaveCount(0);
   });
 
-  test('three roles in order with exact titles and dates; evidence is stated once per role', async ({ page }) => {
+  test('three roles in order with exact titles and dates', async ({ page }) => {
     await page.goto('/experience/');
     const heads = await page.locator('.role-sec h2').allTextContents();
     expect(heads).toEqual(site.roles.map((r) => r.org));
     const meta = await page.locator('.role-sec__meta').allInnerTexts();
     site.roles.forEach((r, i) => { expect(meta[i]).toContain(r.title); expect(meta[i]).toContain(r.dates); });
-    const groups = page.locator('.group');
-    expect(await groups.count()).toBe(site.experience.details.reduce((n, d) => n + d.groups.length, 0));
-    await expect(page.locator('.group .basis')).toHaveCount(0); // not repeated per group
-    const roles = page.locator('.role-sec');
-    await expect(roles).toHaveCount(3);
-    for (const r of await roles.all()) {
-      const b = await r.locator('.role-sec__head .basis').innerText();
-      expect(b).toMatch(/CV-stated/);
-      expect(b).toMatch(/Source: CV, .+ role/);
-      expect(b).toMatch(/Basis: Summarised and condensed/);
-    }
+    expect(await page.locator('.group').count()).toBe(site.experience.details.reduce((n, d) => n + d.groups.length, 0));
+    await expect(page.locator('.role-sec')).toHaveCount(3);
+    await expect(page.locator('main .basis, main .mark, main [class*="mark--"]')).toHaveCount(0);
   });
 
   test('no management implication, no figures beyond the five approved, no Python', async ({ page }) => {
     await page.goto('/experience/');
     const text = await mainText(page);
     expect(text).toContain('Work with a QA team of 6 engineers');
-    expect(text).not.toMatch(/\b(manage[sd]?|managing|manager|led a team|head of)\b/i);
+    // "Knowledge Manager" is a product module name, not a claim to manage people
+    expect(text.replace(/Knowledge Manager/g, '')).not.toMatch(/\b(manage[sd]?|managing|manager|led a team|head of)\b/i);
     const tokens = (text.match(/(?<![A-Za-z0-9])\d[\d,.]*(?:K\+|\+|%)?/g) ?? []).filter((t) => !['5+', '6', '15+', '12+', '10K+', '2015', '2019', '2020', '2021', '2023', '2024'].includes(t));
     expect(tokens).toEqual([]);
     expect(text).not.toMatch(/python/i);
@@ -142,25 +129,52 @@ test.describe('/experience/ content', () => {
     await page.goto('/experience/');
     await expect(page.locator('#education .plain li')).toHaveCount(2);
     await expect(page.locator('#skills .skills li')).toHaveCount(site.experience.skills.rows.length);
-    await expect(page.locator('#skills')).toContainText('Also listed in the CV’s skills section');
+    await expect(page.locator('#skills')).toContainText('Also listed');
     const selenium = page.locator('#skills li', { hasText: 'Selenium automation' });
     await expect(selenium).toContainText('Alliance Tech');
     await expect(selenium).not.toContainText('TeamSolve');
   });
 });
 
+test.describe('/experience/ TeamSolve role', () => {
+  test('names the product exactly, groups the work into four themes plus ownership, and uses no marketing claims', async ({ page }) => {
+    await page.goto('/experience/');
+    const sec = page.locator('#teamsolve');
+    await expect(sec.locator('.role-sec__intro')).toHaveText('Knowledge Twin is TeamSolve’s product, built on the Twin Connect platform. The TwinConnect AI Chat is its AI chat feature.');
+    expect(await sec.locator('.group h3').allTextContents()).toEqual(['AI and knowledge-management QA', 'Enterprise operational workflows', 'Integration and data-quality testing', 'Security, access control and automation', 'Ownership and collaboration']);
+    const t = (await sec.innerText()).replace(/\s+/g, ' ');
+    for (const k of ['TwinConnect AI Chat', 'natural-language queries', 'explicit source citations', 'GIS, maps and spatial asset tracking', 'tenant isolation, single sign-on (SSO) and multi-factor authentication (MFA)', 'Workbench work-order workflows, Knowledge Manager']) expect(t, k).toContain(k);
+    expect(t).not.toMatch(/SOC 2|ISO\/IEC|single-tenant|\$\d|50%/i);
+    await expect(page.locator('#pdma .role-sec__intro, #alliance .role-sec__intro')).toHaveCount(0);
+  });
+
+  test('Home role summary uses the confirmed names', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('.role__summary').first()).toHaveText('Knowledge Twin on the Twin Connect platform: testing the TwinConnect AI Chat, document-grounded answers, operational workflows, integrations and access control.');
+  });
+});
+
 test.describe('/cv/ and the published PDF', () => {
-  test('the download link points at /cv.pdf and the page shows its facts', async ({ page }) => {
+  test('the download link points at /cv.pdf and the page stays minimal', async ({ page }) => {
     await page.goto('/cv/');
-    const link = page.getByRole('link', { name: site.pages.cv.downloadLabel });
+    const link = page.locator('main').getByRole('link', { name: site.pages.cv.downloadLabel });
     await expect(link).toHaveAttribute('href', '/cv.pdf');
+    await expect(link).toHaveClass(/btn--primary/);
+    expect(await link.evaluate((a) => a.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
     const text = await mainText(page);
-    expect(text).toContain(cv.sha256);
     expect(text).toContain(`PDF, ${cv.pages} pages, ${Math.round(cv.bytes / 1024)} KB`);
-    expect(text).toContain('This is my original CV, published unchanged.');
-    expect(text).toContain('document metadata have been preserved');
-    await expect(page.locator('.limit')).toContainText('may contain self-reported figures beyond the five');
-    expect(await page.locator('a[href$=".pdf"]').count()).toBe(1);
+    expect(text).not.toContain(cv.sha256);
+    await expect(page.locator('.limit, .download, dl')).toHaveCount(0);
+    expect(await page.locator('main a').count()).toBe(1);
+    expect(await page.locator('a[href$=".pdf"]').count()).toBe(3); // the button, plus the CV item in each of the two navigations (wide and menu)
+  });
+
+  test('the CV item in the navigation goes straight to the PDF, on desktop and in the mobile menu', async ({ page }) => {
+    await page.goto('/experience/');
+    await expect(page.locator('nav.nav--wide a', { hasText: /^CV$/ })).toHaveAttribute('href', '/cv.pdf');
+    await page.setViewportSize(MOBILE);
+    await page.locator('details.menu summary').click();
+    await expect(page.locator('details.menu a', { hasText: /^CV$/ })).toHaveAttribute('href', '/cv.pdf');
   });
 
   test('/cv.pdf is served as a PDF and is byte-identical to the pinned original', async ({ request }) => {
@@ -186,6 +200,11 @@ test.describe('/contact/', () => {
     await expect(page.locator('a[href^="mailto:"]')).toHaveAttribute('href', `mailto:${site.contact.email}`);
     await expect(page.locator('a[href^="tel:"]')).toHaveAttribute('href', `tel:${site.contact.phoneHref}`);
     await expect(page.locator('main a[href^="https://"]')).toHaveCount(2);
+    await expect(page.locator('main a[href="/cv.pdf"]')).toHaveCount(1);
+    await expect(page.locator('main .lede')).toHaveText(site.pages.contact.lede);
+    expect(await mainText(page)).not.toMatch(/open to|available for|hiring/i);
+    // the location is stated once: in the lede, not repeated above the heading
+    await expect(page.locator('.page__head .label')).toHaveText(site.profile.name);
     await expect(page.locator('main a[href="https://github.com/saim-qa"]')).toHaveCount(1);
     await expect(page.locator('form, input, textarea, button')).toHaveCount(0);
     await expect(page.locator('section.contact')).toHaveCount(0);
@@ -198,46 +217,16 @@ test.describe('/contact/', () => {
   });
 });
 
-test.describe('/site-quality/', () => {
-  test('describes every check with a path, a limit and evidence; checks are source references, never results', async ({ page }) => {
-    await page.goto('/site-quality/');
-    const checks = page.locator('.check');
-    await expect(checks).toHaveCount(site.quality.checks.length);
-    for (const [i, c] of site.quality.checks.entries()) {
-      const t = (await checks.nth(i).innerText()).replace(/\s+/g, ' ');
-      expect(t).toContain(c.name);
-      expect(t).toContain(c.path);
-      expect(t).toContain('What it cannot show.');
-      expect(t).not.toContain('Static count');
+test.describe('Site quality is removed', () => {
+  test('the route is gone: 404, absent from the sitemap and not linked from any page', async ({ page, request }) => {
+    const res = await page.goto('/site-quality/');
+    expect(res.status()).toBe(404);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(site.pages.notFound.h1);
+    for (const p of ['/', '/experience/', '/cv/', '/contact/', '/projects/rag-qa-lab/', '/projects/fintech-ledger/']) {
+      await page.goto(p);
+      await expect(page.locator('a[href*="site-quality"]'), p).toHaveCount(0);
+      expect(await page.locator('body').innerText(), p).not.toMatch(/Site quality/i);
     }
-    const ref = (await page.locator('#checks .section__head').innerText()).replace(/\s+/g, ' ');
-    expect(ref).toContain('Implementation reference');
-    expect(ref).toMatch(/Source:/);
-    expect(ref).toMatch(/Basis:/);
-    await expect(page.locator('.check .basis')).toHaveCount(0);
-  });
-
-  test('is honest: local runs, a staging-only GitHub run, nothing claimed for production; no CI badge, counts, compliance claims or links', async ({ page }) => {
-    await page.goto('/site-quality/');
-    const text = await mainText(page);
-    expect(text).toContain('Run on GitHub: the GitHub Actions workflow has run, and the live smoke check has run against the staging deployment');
-    expect(text).toContain('This page cites no run records');
-    expect(text).toContain('Implemented:');
-    expect(text).toContain('Run locally:');
-    expect(text).toContain('Not yet run: the live smoke check against production. Only staging has been deployed; production has not.');
-    expect(text).toContain('Run against the staging deployment only');
-    expect(text).toContain('Repository paths are shown as text and are not linked from this page.');
-    expect(text).not.toMatch(/never run|nothing has been deployed/i);
-    expect(text).toContain('the 404 page deliberately has none');
-    expect(text).toContain('on Home only');
-    expect(text).toContain('Limitation / not measured');
-    expect(text).not.toMatch(/\bWCAG\b/);
-    expect(text).not.toMatch(/\b(passed|passing|green)\b/i);
-    expect(text).not.toMatch(/\b(92|107|42)\b/); // no historical test counts without saved logs
-    expect(text).not.toMatch(/compliant|conforms? to/i);
-    await expect(page.locator('main img, main svg')).toHaveCount(0);
-    await expect(page.locator('main a')).toHaveCount(0); // repository paths stay text, as the page says
-    await expect(page.locator('#not-done li')).toHaveCount(site.quality.notYetDone.length);
   });
 });
 
@@ -355,62 +344,30 @@ test.describe('case studies: shared structure and provenance', () => {
   for (const s of STUDIES) {
     const study = site.caseStudies[s.key];
     test.describe(s.path, () => {
-      test('numbered sections, contents list, limitations and claims-not-made all present and in data order', async ({ page }) => {
+      test('a three-line summary, then sections and one limitations list, in data order; no contents list', async ({ page }) => {
         await page.goto(s.path);
-        const ids = [...study.sections.map((x) => x.id), 'limitations', 'not-claimed'];
+        const ids = [...study.sections.map((x) => x.id), 'limitations'];
         expect(await page.locator('section.cs-sec').evaluateAll((els) => els.map((e) => e.id))).toEqual(ids);
-        const toc = await page.locator('.cs-toc a').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
-        expect(toc).toEqual(ids.map((i) => '#' + i));
         for (const i of ids) await expect(page.locator('#' + i + ' h2')).toHaveCount(1);
+        expect(await page.locator('.cs-summary dt').allTextContents()).toEqual(['The project', 'What I did', 'Strongest result']);
+        expect(await page.locator('.cs-summary dd').allTextContents()).toEqual([study.summary.project, study.summary.did, study.summary.result]);
         await expect(page.locator('.cs-limit')).toHaveCount(study.limitations.items.length);
-        await expect(page.locator('.cs-not li')).toHaveCount(study.notClaimed.items.length);
-        await expect(page.locator('.cs-tier')).toHaveCount(3);
-        await expect(page.locator('.cs-asof')).toContainText('As of commit ' + study.asOf.commit);
-        await expect(page.locator('.cs-scope')).toHaveText(study.scope);
-        for (const b of [REF_BASIS, STATED_BASIS, CI_BASIS].filter((x) => (s.key === 'ragQaLab' ? x !== CI_BASIS : true))) await expect(page.locator('.cs-stdbasis')).toContainText(b);
+        await expect(page.locator('.cs-asof')).toContainText('As of ' + study.asOf.date + '.');
+        if (study.scope) await expect(page.locator('.cs-scope')).toHaveText(study.scope);
+        for (const sel of ['.cs-toc', '.limit', '.cs-tier', '.cs-marks', '.cs-stdbasis', '#not-claimed', 'main .basis', 'main .mark, main [class*="mark--"]']) await expect(page.locator(sel), sel).toHaveCount(0);
       });
 
-      test('every claim, figure and limitation carries evidence: its own or its group’s', async ({ page }) => {
+      test('is concise: roughly 700 to 950 words of page text', async ({ page }) => {
         await page.goto(s.path);
-        for (const g of await page.locator('.cs-claims').all()) {
-          const shared = await g.locator(':scope > .basis').count();
-          for (const c of await g.locator('.cs-claim').all()) expect((await c.locator('.basis').count()) + shared, 'a claim with no evidence').toBeGreaterThan(0);
-        }
-        for (const g of await page.locator('.cs-figures').all()) {
-          const shared = await g.locator(':scope > .basis').count();
-          for (const c of await g.locator('.result').all()) expect((await c.locator('.basis').count()) + shared, 'a figure with no evidence').toBeGreaterThan(0);
-        }
-        for (const l of await page.locator('.cs-limit').all()) {
-          const t = await l.innerText();
-          expect(t).toMatch(/Limitation \/ not measured/);
-          expect(t).toMatch(/Source:/);
-        }
-        // a line shows its source and, unless its basis is one of the three standard sentences stated once in the reading guide, its own basis
-        const std = (await page.locator('.cs-stdbasis').innerText()).replace(/\s+/g, ' ');
-        for (const el of await page.locator('main .basis').all()) {
-          const t = (await el.innerText()).replace(/\s+/g, ' ');
-          expect(t).toMatch(/Source: .+/);
-          if (!/Basis:/.test(t)) {
-            expect(t.length, 'a source-only line must be short').toBeLessThan(260);
-            expect(std).toMatch(/Run result|Implementation reference|Limitation/);
-          }
-        }
-        for (const b of [REF_BASIS, STATED_BASIS, CI_BASIS]) {
-          const n = await page.locator('main .basis__why', { hasText: b }).count();
-          expect(n, 'the standard basis is not repeated on each line: ' + b).toBe(0);
-        }
+        const words = (await mainText(page)).split(' ').filter(Boolean).length;
+        expect(words).toBeGreaterThan(600);
+        expect(words).toBeLessThan(1000);
       });
 
-      test('the mark legend lists only the evidence classes the page uses', async ({ page }) => {
+      test('no source, basis, commit or hash annotations in the text', async ({ page }) => {
         await page.goto(s.path);
-        const legend = (await page.locator('.cs-marks').innerText()).replace(/\s+/g, ' ');
-        // count the marks used in the content itself, not the legend's own entries
-        const inContent = (cls) => page.evaluate((c) => [...document.querySelectorAll('main .mark--' + c)].filter((e) => !e.closest('.cs-marks')).length, cls);
-        for (const cls of ['ci', 'observed', 'static', 'ref', 'limit']) {
-          const used = cls === 'limit' || (await inContent(cls)) > 0; // every page has a limitations section
-          const label = { ci: 'CI record', observed: 'Observed', static: 'Static count', ref: 'Implementation reference', limit: 'Limitation / not measured' }[cls];
-          expect(legend.includes(label), cls + ' legend entry must match use').toBe(used);
-        }
+        const text = await mainText(page);
+        for (const re of [/Source:/, /Basis:/, /Static count/, /Implementation reference/, /\b[0-9a-f]{40}\b/, /\b[0-9a-f]{64}\b/, /As of commit/]) expect(text, String(re)).not.toMatch(re);
       });
 
       test('no AI-tool statement, no excluded claims, no execution totals', async ({ page }) => {
@@ -427,7 +384,7 @@ test.describe('case studies: shared structure and provenance', () => {
         for (const [href, rel] of links) { expect(href).toMatch(/^https:\/\//); expect(rel).toContain('noopener'); }
         const allowed = s.key === 'ragQaLab'
           ? []
-          : [study.repo.url, ...new Set(study.sections.flatMap((x) => x.blocks).filter((b) => b.type === 'runs').flatMap((b) => [b.evidence.permalink, ...b.featured.map((f) => f.evidence.permalink)]))];
+          : [study.repo.url, ...new Set(study.sections.flatMap((x) => x.blocks).filter((b) => b.type === 'runs').flatMap((b) => [b.permalink, ...b.featured.map((f) => f.permalink)]))];
         expect(new Set(links.map(([h]) => h))).toEqual(new Set(allowed));
       });
     });
@@ -435,28 +392,38 @@ test.describe('case studies: shared structure and provenance', () => {
 });
 
 test.describe('RAG QA Lab case study: content decisions', () => {
-  test('baseline figures are labelled as recorded local results; the split is a frozen evaluation split', async ({ page }) => {
+  test('baseline: Hit@1 23/36 and Hit@5 33/36, one recorded local run, a frozen split that is not blind', async ({ page }) => {
     await page.goto('/projects/rag-qa-lab/');
     const text = await mainText(page);
-    for (const f of ['23/36', '33/36', '0.875', '0.75', '24 + 12']) expect(text, f).toContain(f);
-    expect(text).toContain('frozen evaluation split');
-    expect(text).toMatch(/not publicly available/);
-    expect(text).toMatch(/not general performance guarantees/);
-    expect(text).not.toMatch(/\b(blind|independent) (test|evaluation)\b/i);
-    expect(text).toContain('f69ca856dbef2144079164981296dde42a423bd0bcf90725d5c8cbfc50fa930d');
-    expect((await page.locator('#retrieval-baseline .cs-figures .mark--observed').count())).toBeGreaterThan(0);
+    for (const f of ['23/36', '33/36', '24 + 12', '18/24', '5/12']) expect(text, f).toContain(f);
+    expect(text).toContain('frozen split');
+    expect(text).toContain('not blind');
+    expect(text).toMatch(/private/);
+    expect(text).toMatch(/not performance guarantees/);
+    expect(text).toMatch(/chunk size of 800 scored higher/);
+    expect(text).not.toMatch(/\bindependent (test|evaluation)\b/i);
   });
 
-  test('the answer path is explicit about the fake model, citations and the absence of real-model evaluation', async ({ page }) => {
+  test('denials look like refusals, with 14 probes and 0 violations', async ({ page }) => {
+    await page.goto('/projects/rag-qa-lab/');
+    await expect(page.locator('#authorization h2')).toContainText('denials look like refusals');
+    expect(await page.locator('#authorization .result__num').allTextContents()).toEqual(['14', '0']);
+    expect(await mainText(page)).toContain('a refusal never confirms that a hidden document exists');
+  });
+
+  test('the answer path separates fake-model automated tests from manual local-model testing, and claims no real-model results', async ({ page }) => {
     await page.goto('/projects/rag-qa-lab/');
     const text = await mainText(page);
-    expect(text).toContain('In these tests the model is a fake.');
-    expect(text).toContain('No real model was evaluated.');
-    expect(text).toMatch(/does not measure correctness, faithfulness, groundedness or hallucination|do not measure correctness, faithfulness, groundedness or hallucination/);
-    expect(text).toMatch(/valid citation number only shows that the number was one of the passages supplied, not that the passage supports the answer/);
-    expect(text).toContain('No execution total is published');
-    expect(await page.locator('main .mark--ci').count()).toBe(0);
+    expect(text).toContain('In the automated tests the model is a fake.');
+    expect(text).toContain('use a fake model, so they check the plumbing around a model, not the model');
+    expect(text).toContain('Manual testing with a local model');
+    expect(text).toContain('by hand against a local Ollama model');
+    expect(text).toContain('no results are published');
+    expect(text).not.toMatch(/no real model was (ever )?(evaluated|tested)/i);
+    expect(text).toMatch(/do not evaluate the correctness, faithfulness or hallucination of a real model/);
+    expect(text).toMatch(/valid citation number shows only that the passage was supplied, not that it supports the answer/);
     await expect(page.locator('main a[href^="http"]')).toHaveCount(0); // no repository link: the repository is private
+    for (const re of [/\.py\b/, /\bsrc\//, /\btests\//, /golden_questions/, /\.jsonl?\b/]) expect(text, String(re)).not.toMatch(re);
   });
 
   test('the request path is a seven-step rail that marks the fake-model boundary', async ({ page }) => {
@@ -472,7 +439,7 @@ test.describe('RAG QA Lab case study: content decisions', () => {
     await page.goto('/projects/rag-qa-lab/');
     const nums = await page.locator('#question-set .result__num').allTextContents();
     expect(nums).toEqual(['56', '24 + 12', '4']);
-    await expect(page.locator('#question-set .strip')).toHaveCount(2);
+    await expect(page.locator('#question-set .strip')).toHaveCount(1);
   });
 });
 
@@ -481,7 +448,7 @@ test.describe('FinTech Ledger case study: content decisions', () => {
     await page.goto('/projects/fintech-ledger/');
     const text = await mainText(page);
     expect(await page.locator('#api-automation .result__num').allTextContents()).toEqual(['18', '77']);
-    expect(text).toContain('They are not executed totals.');
+    expect(text).toContain('static counts of what is written');
     const groups = page.locator('.cs-group');
     await expect(groups).toHaveCount(6);
     let reqs = 0, tests = 0;
@@ -504,22 +471,29 @@ test.describe('FinTech Ledger case study: content decisions', () => {
     expect(yes).not.toMatch(/replay/i);
   });
 
-  test('CI history: 14 runs, 13 succeeded and 1 deliberate failure, with permalinks for runs 14, 2 and 3', async ({ page }) => {
+  test('CI record: 13 of 14 succeeded, a deliberate failure, and permalinks for runs 14, 2 and 3; no run grid', async ({ page }) => {
     await page.goto('/projects/fintech-ledger/');
-    await expect(page.locator('.run')).toHaveCount(14);
-    await expect(page.locator('.run--success')).toHaveCount(13);
-    await expect(page.locator('.run--failure')).toHaveCount(1);
-    await expect(page.locator('.run--failure')).toContainText('#2');
+    for (const sel of ['.run', '.runs__strip']) await expect(page.locator(sel), sel).toHaveCount(0);
+    await expect(page.locator('.runs__summary')).toContainText('13 runs succeeded and 1 failed. The failure was deliberate.');
+    await expect(page.locator('.frun')).toHaveCount(3);
+    await expect(page.locator('.frun--failure')).toContainText('Run #2');
     const hrefs = await page.locator('.frun a').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
     expect(hrefs).toEqual([
       'https://github.com/saim-qa/fintech-transaction-qa/actions/runs/46875401162',
       'https://github.com/saim-qa/fintech-transaction-qa/actions/runs/46721441282',
       'https://github.com/saim-qa/fintech-transaction-qa/actions/runs/46722430092',
     ]);
+    await expect(page.locator('.runs__summary a')).toHaveAttribute('href', 'https://github.com/saim-qa/fintech-transaction-qa/actions');
     const text = await mainText(page);
-    expect(text).toContain('does not publish how many assertions were executed');
-    expect(text).toContain('no executed assertion total is claimed here');
+    expect(text).toContain('no executed assertion total is published');
+    expect(text).not.toMatch(/\bcommit\b.*\b[0-9a-f]{7}\b/);
     await expect(page.locator('main a[href="https://github.com/saim-qa/fintech-transaction-qa"]')).toHaveCount(1);
+  });
+
+  test('the ledger table shows a balanced debit and credit', async ({ page }) => {
+    await page.goto('/projects/fintech-ledger/');
+    const rows = await page.locator('.ledger tbody tr').allInnerTexts();
+    expect(rows.map((r) => r.replace(/\s+/g, ' '))).toEqual(['Ali (1001) DEBIT 1,000,000', 'Sara (1002) CREDIT 1,000,000']);
   });
 
   test('scope limits are stated and no testing the project did not do is claimed', async ({ page }) => {
@@ -527,9 +501,6 @@ test.describe('FinTech Ledger case study: content decisions', () => {
     const limits = (await page.locator('#limitations').innerText()).replace(/\s+/g, ' ');
     expect(limits).toMatch(/no concurrency, load or security testing/);
     expect(limits).toMatch(/Rollback .* not exercised/);
-    const notClaimed = (await page.locator('#not-claimed').innerText()).replace(/\s+/g, ' ');
-    expect(notClaimed).toMatch(/concurrency, load or security/);
-    expect(notClaimed).toMatch(/production-grade/);
     const body = (await mainText(page));
     expect(body).not.toMatch(/\b(load|concurrency|security) testing (was|were|has been) (done|performed|completed)\b/i);
   });

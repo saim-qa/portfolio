@@ -1,7 +1,6 @@
 ---
 import { site } from '../data/site.mjs';
 import RouteLink from './RouteLink.astro';
-import EvidenceMark from './EvidenceMark.astro';
 ---
 <section class="section" id="experience-brief" aria-labelledby="exp-h">
   <div class="wrap">
@@ -16,7 +15,6 @@ import EvidenceMark from './EvidenceMark.astro';
           </div>
           <div>
             <p class="role__summary">{r.summary}</p>
-            <p class="basis"><EvidenceMark kind={r.class} /><span class="basis__src">Source: {r.source}</span></p>
           </div>
         </li>
       ))}

@@ -101,8 +101,6 @@ jobs:
       - name: Build must fail without SITE_STAGE
         run: "! npx astro build"
       - name: Static checks
-        env:
-          CONFIDENTIAL_NAMES: ${{ secrets.CONFIDENTIAL_NAMES }}
         run: |
           for s in staging production; do
             node scripts/check-seo.mjs --stage $s --dir build/$s
